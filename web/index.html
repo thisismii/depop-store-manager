@@ -16,7 +16,7 @@
       <p class="subtitle">Catalog</p>
       <p id="meta" class="meta">Loading…</p>
       <div class="header-actions">
-        <a class="export-btn" href="/refresh.html">Refresh stale</a>
+        <a class="export-btn" href="/refresh.html">Relist stale</a>
         <a class="export-btn" id="export-sold" href="/api/export/sold.csv" download>Export sold CSV</a>
         <a class="export-btn" href="/books-review">Books review</a>
       </div>
@@ -30,9 +30,9 @@
     <div id="stale-bulk" class="stale-bulk" hidden>
       <label class="stale-bulk-select-all"><input type="checkbox" id="stale-select-all" /> Select all stale</label>
       <button type="button" class="export-btn stale-bulk-go" id="stale-refresh-selected" disabled>
-        Refresh selected (<span id="stale-selected-count">0</span>)
+        Relist selected (<span id="stale-selected-count">0</span>)
       </button>
-      <span class="stale-bulk-hint">Opens exact Refresh packs for the selection. Nothing posts by itself.</span>
+      <span class="stale-bulk-hint">Opens exact Relist packs for the selection. Nothing posts by itself.</span>
     </div>
     <ul id="queue" class="queue" aria-live="polite"></ul>
   </main>
