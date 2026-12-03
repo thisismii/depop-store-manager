@@ -3,7 +3,7 @@
 - **Status:** needs_human
 - **Backlog ref:** North-star / exact-relist Phase 2 + bulk select for stale Refresh; pairs with Should #3 photos
 - **Owner:** cloud-agent
-- **Branch / PR:** cursor/bulk-exact-refresh-f1bc — (PR pending)
+- **Branch / PR:** cursor/bulk-exact-refresh-f1bc — https://github.com/thisismii/depop-store-manager/pull/3
 - **Started:** 2026-12-03
 - **Last updated:** 2026-12-03
 

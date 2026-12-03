@@ -3,7 +3,7 @@
 - **Status:** needs_human
 - **Backlog ref:** Should #3 — Less phone↔laptop photo hell
 - **Owner:** cloud-agent
-- **Branch / PR:** cursor/bulk-exact-refresh-f1bc — (paired with bulk exact refresh)
+- **Branch / PR:** cursor/bulk-exact-refresh-f1bc — https://github.com/thisismii/depop-store-manager/pull/3
 - **Started:** 2026-11-18
 - **Last updated:** 2026-12-03
 
