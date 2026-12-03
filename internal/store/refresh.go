@@ -239,6 +239,8 @@ type RefreshQueueItem struct {
 	Slug               string   `json:"slug"`
 	CoverURL           string   `json:"cover_url"`
 	PhotoURLs          []string `json:"photo_urls"`
+	PhotoCount         int      `json:"photo_count"`
+	PhotosCoverOnly    bool     `json:"photos_cover_only"`
 	Description        string   `json:"description"`
 	PostDescription    string   `json:"post_description"`
 	PendingDescription string   `json:"pending_description,omitempty"`
@@ -256,6 +258,17 @@ type RefreshQueueItem struct {
 	OldListingURL      string   `json:"old_listing_url"`
 }
 
+// PhotosForPack returns URLs to copy into a new listing and whether Sync
+// likely only stored the cover (fewer than two photo URLs).
+func PhotosForPack(p Product) (urls []string, coverOnly bool) {
+	urls = uniqueNonEmpty(p.PhotoURLs)
+	if len(urls) == 0 && strings.TrimSpace(p.CoverURL) != "" {
+		urls = []string{strings.TrimSpace(p.CoverURL)}
+		return urls, true
+	}
+	return urls, len(urls) < 2
+}
+
 func RefreshQueue(products []Product, now time.Time, staleDays int) []RefreshQueueItem {
 	stale := Stale(products, now, staleDays)
 	out := make([]RefreshQueueItem, 0, len(stale))
@@ -268,13 +281,15 @@ func RefreshQueue(products []Product, now time.Time, staleDays int) []RefreshQue
 func RefreshPack(p Product, now time.Time) RefreshQueueItem {
 	age := p.AgeDays(now)
 	sug := SuggestRefreshPrice(p.Price.PriceAmount, age)
-	photos := append([]string(nil), p.PhotoURLs...)
+	photos, coverOnly := PhotosForPack(p)
 	return RefreshQueueItem{
 		ItemID:             p.ItemID,
 		ProductID:          p.ID,
 		Slug:               p.Slug,
 		CoverURL:           p.CoverURL,
 		PhotoURLs:          photos,
+		PhotoCount:         len(photos),
+		PhotosCoverOnly:    coverOnly,
 		Description:        p.Description,
 		PostDescription:    p.PostDescription(),
 		PendingDescription: p.PendingDescription,

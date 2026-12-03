@@ -1,11 +1,11 @@
 # Plan: Photos on Refresh (cut phone↔laptop hell)
 
-- **Status:** draft
+- **Status:** needs_human
 - **Backlog ref:** Should #3 — Less phone↔laptop photo hell
 - **Owner:** cloud-agent
-- **Branch / PR:** (none yet)
+- **Branch / PR:** cursor/bulk-exact-refresh-f1bc — (paired with bulk exact refresh)
 - **Started:** 2026-11-18
-- **Last updated:** 2026-11-18
+- **Last updated:** 2026-12-03
 
 ## Goal
 
@@ -31,10 +31,10 @@ Seller can refresh a stale listing with **all photo URLs** available in the Refr
 
 | ID | Check | How to verify | Result |
 |----|-------|---------------|--------|
-| C1 | Unit tests green | `export PATH=/usr/local/go/bin:$PATH && go test ./...` | |
-| C2 | Server builds | `go build -o /dev/null ./cmd/server` | |
-| C3 | Multi-photo fixture → Refresh pack includes all URLs | Add/extend store test with synthetic product `photo_urls` length ≥ 2; assert pack exposes them | |
-| C4 | Refresh UI copy path exists for photos | Static review of `web/refresh.js` / pack markup: multi-URL copy or list; no silent Depop write | |
+| C1 | Unit tests green | `export PATH=/usr/local/go/bin:$PATH && go test ./...` | **pass** (2026-12-03) |
+| C2 | Server builds | `go build -o /dev/null ./cmd/server` | **pass** (2026-12-03) |
+| C3 | Multi-photo fixture → Refresh pack includes all URLs | Add/extend store test with synthetic product `photo_urls` length ≥ 2; assert pack exposes them | **pass** — fixture + `TestRefreshPackIncludesAllPhotoURLs` |
+| C4 | Refresh UI copy path exists for photos | Static review of `web/refresh.js` / pack markup: multi-URL copy or list; no silent Depop write | **pass** — Copy photo URLs + cover-only warning |
 
 ### Human-later (owner / laptop)
 

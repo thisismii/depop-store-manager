@@ -3,9 +3,9 @@
 - **Status:** draft
 - **Backlog ref:** North-star (owner) — beyond current Should #3 photos; builds on Refresh helper
 - **Owner:** cloud-agent / human
-- **Branch / PR:** (none yet)
+- **Branch / PR:** Phase A via cursor/bulk-exact-refresh-f1bc
 - **Started:** 2026-11-18
-- **Last updated:** 2026-11-18
+- **Last updated:** 2026-12-03
 
 ## Goal
 
@@ -43,10 +43,10 @@ Seller can **exactly** relist a stale item (same commercial content), **delete t
 
 | ID | Check | How to verify | Result |
 |----|-------|---------------|--------|
-| C1 | Tests green | `go test ./...` | |
-| C2 | Server builds | `go build -o /dev/null ./cmd/server` | |
-| C3 | Retarget keeps `item_id` | Existing refresh/store tests still assert identity | |
-| C4 | Plan + HANDOFF linked from PR | PR body references `docs/HANDOFF.md` and this plan | |
+| C1 | Tests green | `go test ./...` | **pass** (Phase A slice, 2026-12-03) |
+| C2 | Server builds | `go build -o /dev/null ./cmd/server` | **pass** (2026-12-03) |
+| C3 | Retarget keeps `item_id` | Existing refresh/store tests still assert identity | **pass** |
+| C4 | Plan + HANDOFF linked from PR | PR body references `docs/HANDOFF.md` and this plan | pending PR open |
 
 ### Human-later (owner / laptop)
 

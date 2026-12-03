@@ -3,9 +3,9 @@
 Living list from shop-owner interviews + build constraints.  
 Agents: do not invent items the owner did not endorse.
 
-**Last updated:** 2026-11-18 (plans/checkpoints for Cloud Agents)
+**Last updated:** 2026-12-03 (bulk exact Refresh + photos pack)
 
-Active plan for next Should: [`docs/plans/2026-11-18-photos-on-refresh.md`](docs/plans/2026-11-18-photos-on-refresh.md)
+Active plan: [`docs/plans/2026-12-03-bulk-exact-refresh.md`](docs/plans/2026-12-03-bulk-exact-refresh.md) (pairs with [`docs/plans/2026-11-18-photos-on-refresh.md`](docs/plans/2026-11-18-photos-on-refresh.md))
 
 ## How to read
 
