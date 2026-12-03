@@ -1,5 +1,7 @@
 const HUB_ACTIVE_URL = "https://www.depop.com/sellinghub/selling/active/";
-const HUB_SOLD_URL = "https://www.depop.com/sellinghub/selling/sold/";
+const HUB_SOLD_URL = "https://www.depop.com/sellinghub/sold-items/";
+// Legacy shop/products URL (still accepted by page-hook). Selling Hub now uses
+// presentation/.../shops/:id/products/by-status/:status/ — capture.url wins for XHR.
 const PRODUCTS_API_ACTIVE =
   "https://webapi.depop.com/api/v1/shop/products/?lang=en&cursor=&limit=24&statusFilter=selling&showProductInsights=true";
 const PRODUCTS_API_SOLD =
@@ -317,16 +319,59 @@ async function paginateWithXHR(tabId, capture, productsApi, statusFilter) {
     world: "MAIN",
     args: [productsApi, capture, MAX_PAGES, statusFilter || "selling"],
     func: async (baseUrl, capture, maxPages, statusFilter) => {
+      function listFromPage(page) {
+        if (!page || typeof page !== "object") return [];
+        if (Array.isArray(page.products)) return page.products;
+        if (Array.isArray(page.objects)) return page.objects;
+        if (Array.isArray(page.data)) return page.data;
+        return [];
+      }
+
+      function cursorFromPage(page) {
+        const meta = page && page.meta;
+        const info = (page && (page.page_info || page.pageInfo)) || {};
+        return (
+          (meta && meta.cursor) ||
+          info.cursor ||
+          info.next_cursor ||
+          info.after ||
+          info.end_cursor ||
+          ""
+        );
+      }
+
+      function endedFromPage(page) {
+        const meta = page && page.meta;
+        if (meta && typeof meta.end === "boolean") return !!meta.end;
+        const info = (page && (page.page_info || page.pageInfo)) || {};
+        if (typeof info.has_more === "boolean") return !info.has_more;
+        if (typeof info.hasMore === "boolean") return !info.hasMore;
+        return false;
+      }
+
       function pageUrl(cursor) {
         const template = capture.url || baseUrl;
         try {
           const u = new URL(template, "https://webapi.depop.com");
-          u.searchParams.set("cursor", cursor || "");
-          u.searchParams.set("limit", "24");
+          const usesAfter =
+            u.pathname.indexOf("/products/search/") !== -1 ||
+            u.searchParams.has("after");
+          if (usesAfter) {
+            if (cursor) u.searchParams.set("after", cursor);
+            else u.searchParams.delete("after");
+            u.searchParams.delete("cursor");
+          } else {
+            u.searchParams.set("cursor", cursor || "");
+            u.searchParams.delete("after");
+          }
+          if (!u.searchParams.get("limit")) u.searchParams.set("limit", "24");
           if (!u.searchParams.get("lang")) u.searchParams.set("lang", "en");
-          u.searchParams.set("statusFilter", statusFilter);
-          if (!u.searchParams.get("showProductInsights")) {
-            u.searchParams.set("showProductInsights", "true");
+          // Legacy shop/products query only.
+          if (u.pathname.indexOf("/api/v1/shop/products/") !== -1) {
+            u.searchParams.set("statusFilter", statusFilter);
+            if (!u.searchParams.get("showProductInsights")) {
+              u.searchParams.set("showProductInsights", "true");
+            }
           }
           return u.toString();
         } catch {
@@ -374,9 +419,7 @@ async function paginateWithXHR(tabId, capture, productsApi, statusFilter) {
       const seed =
         Array.isArray(capture.products) && capture.products.length
           ? capture.products
-          : capture.page && capture.page.products
-            ? capture.page.products
-            : [];
+          : listFromPage(capture.page);
       if (!seed.length) {
         return { ok: false, error: "first page missing products" };
       }
@@ -385,14 +428,8 @@ async function paginateWithXHR(tabId, capture, productsApi, statusFilter) {
       const seen = {};
       for (let i = 0; i < all.length; i++) seen[all[i].id] = true;
 
-      let cursor =
-        capture.cursor ||
-        (capture.page && capture.page.meta && capture.page.meta.cursor) ||
-        "";
-      let ended = !!(
-        capture.end ||
-        (capture.page && capture.page.meta && capture.page.meta.end)
-      );
+      let cursor = capture.cursor || cursorFromPage(capture.page) || "";
+      let ended = !!(capture.end || endedFromPage(capture.page));
       let pages = capture.pages || 1;
 
       while (!ended && cursor && pages < maxPages) {
@@ -436,7 +473,7 @@ async function paginateWithXHR(tabId, capture, productsApi, statusFilter) {
             pages,
           };
         }
-        const list = page.products || [];
+        const list = listFromPage(page);
         for (let i = 0; i < list.length; i++) {
           const p = list[i];
           if (p && p.id != null && !seen[p.id]) {
@@ -445,8 +482,8 @@ async function paginateWithXHR(tabId, capture, productsApi, statusFilter) {
           }
         }
         pages += 1;
-        ended = !!(page.meta && page.meta.end);
-        cursor = (page.meta && page.meta.cursor) || "";
+        ended = endedFromPage(page);
+        cursor = cursorFromPage(page);
         if (!list.length) break;
       }
 
@@ -685,40 +722,63 @@ async function fetchViaPageCapture(hubUrl, productsApi, statusFilter) {
     let capture = await waitForCapture(tabId, 25000);
     if (!capture) {
       await clearCapture(tabId);
-      const reloadDone = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          chrome.tabs.onUpdated.removeListener(onUpdated);
-          reject(new Error("Depop reload timed out"));
-        }, 45000);
-        async function onUpdated(id, info) {
-          if (id !== tabId) return;
-          if (info.status === "loading") {
-            try {
-              await injectPageHook(tabId);
-            } catch {
-              /* ignore */
-            }
-          }
-          if (info.status === "complete") {
-            clearTimeout(timer);
-            chrome.tabs.onUpdated.removeListener(onUpdated);
-            try {
-              await injectPageHook(tabId);
-            } catch {
-              /* ignore */
-            }
-            resolve();
+      try {
+        await injectPageHook(tabId);
+      } catch {
+        /* ignore */
+      }
+      await chrome.tabs.reload(tabId);
+      // Prefer onUpdated, but poll status too — reload complete can be missed.
+      const reloadDeadline = Date.now() + 45000;
+      let sawComplete = false;
+      const onUpdated = async (id, info) => {
+        if (id !== tabId) return;
+        if (info.status === "loading") {
+          try {
+            await injectPageHook(tabId);
+          } catch {
+            /* ignore */
           }
         }
-        chrome.tabs.onUpdated.addListener(onUpdated);
-      });
-      await chrome.tabs.reload(tabId);
-      await reloadDone;
+        if (info.status === "complete") {
+          sawComplete = true;
+          try {
+            await injectPageHook(tabId);
+          } catch {
+            /* ignore */
+          }
+        }
+      };
+      chrome.tabs.onUpdated.addListener(onUpdated);
+      try {
+        while (Date.now() < reloadDeadline && !sawComplete) {
+          try {
+            const t = await chrome.tabs.get(tabId);
+            if (t.status === "complete") {
+              sawComplete = true;
+              try {
+                await injectPageHook(tabId);
+              } catch {
+                /* ignore */
+              }
+              break;
+            }
+          } catch {
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      } finally {
+        chrome.tabs.onUpdated.removeListener(onUpdated);
+      }
+      if (!sawComplete) {
+        throw new Error("Depop reload timed out");
+      }
       capture = await waitForCapture(tabId, 25000);
     }
     if (!capture?.page && !(capture?.products && capture.products.length)) {
       throw new Error(
-        "No Selling Hub products capture — log in, open the hub once manually, retry Sync"
+        "No Selling Hub products capture — hub no longer emits shop/products; expected by-status/search. Log in, open Active hub, retry Sync (extension 0.7.4+)."
       );
     }
 

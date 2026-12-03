@@ -44,11 +44,12 @@ Start server: `./start` (or `go run ./cmd/server`). See `.env.example`.
 
 Prefer **logged-in Selling Hub**, not public shop presentation API:
 
-- Active: `https://www.depop.com/sellinghub/selling/active/` — `statusFilter=selling`
-- Sold: `https://www.depop.com/sellinghub/selling/sold/` — `statusFilter=sold` (soft-fail if hub unavailable)
-- API: `GET https://webapi.depop.com/api/v1/shop/products/?lang=en&cursor=&limit=24&statusFilter=…&showProductInsights=true`
-- Response: `{ meta: { cursor, end }, products: [...] }`
-- **How Sync works:** inject MAIN-world hook → scroll hub (Load more if needed) → capture pages → **merge** into local catalog (not wipe). Do not forge pagination `fetch` (page SW / WAF often returns `Failed to fetch`).
+- Active: `https://www.depop.com/sellinghub/selling/active/`
+- Sold: `https://www.depop.com/sellinghub/sold-items/` (soft-fail if hub unavailable; old `/sellinghub/selling/sold/` is 404)
+- API (current hub): `GET https://webapi.depop.com/presentation/api/v1/shops/:sellerId/products/by-status/:status/?lang=en&limit=24` where `:status` is `selling` | `sold`. Response: `{ objects: [...], page_info: { has_more, … } }` (cursor field may be `cursor` / `after` / `next_cursor`)
+- Legacy (still matched): `GET https://webapi.depop.com/api/v1/shop/products/?lang=en&cursor=&limit=24&statusFilter=…&showProductInsights=true` → `{ meta: { cursor, end }, products: [...] }`
+- Also seen: `GET .../presentation/api/v1/shops/me/products/search/?limit=24&after=…&lang=en`
+- **How Sync works:** MAIN-world page-hook at Selling Hub `document_start` (+ inject on Sync) → scroll hub (Load more if needed) → capture pages → **merge** into local catalog (not wipe). Prefer scroll capture over forged pagination `fetch` (page SW / WAF often returns `Failed to fetch`).
 - Local identity: opaque `item_id` (UUID) minted on first see; `first_listed_at` set once from first-seen `dateCreated` and preserved across Sync. Refresh retargets `item_id` to the new Depop id when `pending_refresh_slug` matches after Sync.
 - Status: `active` | `sold` | `gone` (gone = missing after full Active+Sold reconcile)
 - Stale age field: posting **`dateCreated`** → local `created_at` (not `first_listed_at`)
