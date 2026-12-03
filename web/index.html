@@ -27,6 +27,13 @@
       </div>
     </header>
     <p id="status" class="status" hidden></p>
+    <div id="stale-bulk" class="stale-bulk" hidden>
+      <label class="stale-bulk-select-all"><input type="checkbox" id="stale-select-all" /> Select all stale</label>
+      <button type="button" class="export-btn stale-bulk-go" id="stale-refresh-selected" disabled>
+        Refresh selected (<span id="stale-selected-count">0</span>)
+      </button>
+      <span class="stale-bulk-hint">Opens exact Refresh packs for the selection. Nothing posts by itself.</span>
+    </div>
     <ul id="queue" class="queue" aria-live="polite"></ul>
   </main>
 

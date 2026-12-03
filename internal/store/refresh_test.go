@@ -1,6 +1,7 @@
 package store
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -194,6 +195,137 @@ func TestMergeSkipsRetiredDepopID(t *testing.T) {
 	}
 	if cat.Products[0].ID != 99 || cat.Products[0].ItemID != itemID {
 		t.Fatalf("row=%+v", cat.Products[0])
+	}
+}
+
+func TestSampleFixtureMultiPhotoRefreshPack(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "fixtures", "sample-products.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := ParseSyncPayload(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	var multi, coverOnly int
+	for _, p := range req.Products {
+		if p.Status == "" {
+			p.Status = StatusActive
+		}
+		pack := RefreshPack(p, now)
+		if pack.PhotoCount >= 2 {
+			multi++
+			if pack.PhotosCoverOnly {
+				t.Fatalf("%s multi-photo flagged cover-only", p.Slug)
+			}
+		}
+		if pack.PhotosCoverOnly {
+			coverOnly++
+		}
+	}
+	if multi < 2 {
+		t.Fatalf("fixture should include ≥2 multi-photo products, got %d", multi)
+	}
+	if coverOnly < 1 {
+		t.Fatalf("fixture should include ≥1 cover-only product, got %d", coverOnly)
+	}
+}
+
+func TestRefreshPackIncludesAllPhotoURLs(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	created := now.Add(-90 * 24 * time.Hour)
+	urls := []string{
+		"https://media-photos.depop.com/fixture/a/P0.jpg",
+		"https://media-photos.depop.com/fixture/b/P0.jpg",
+		"https://media-photos.depop.com/fixture/c/P0.jpg",
+	}
+	p := Product{
+		ItemID:      "item-multi-photo",
+		ID:          42,
+		Slug:        "fixture-multi-photo-jacket",
+		Description: "Multi-photo fixture",
+		CreatedAt:   created,
+		Status:      StatusActive,
+		CoverURL:    urls[0],
+		PhotoURLs:   urls,
+		Price:       Price{PriceAmount: "40.00", CurrencyName: "USD"},
+	}
+	pack := RefreshPack(p, now)
+	if len(pack.PhotoURLs) != 3 {
+		t.Fatalf("want 3 photo_urls, got %v", pack.PhotoURLs)
+	}
+	for i, want := range urls {
+		if pack.PhotoURLs[i] != want {
+			t.Fatalf("photo_urls[%d]=%s want %s", i, pack.PhotoURLs[i], want)
+		}
+	}
+	if pack.PhotoCount != 3 {
+		t.Fatalf("photo_count=%d", pack.PhotoCount)
+	}
+	if pack.PhotosCoverOnly {
+		t.Fatal("multi-photo pack should not be cover-only")
+	}
+	if pack.PostDescription != "Multi-photo fixture" {
+		t.Fatalf("post_description=%q", pack.PostDescription)
+	}
+	if pack.SuggestedPercent != 15 || pack.PriceAmount != "40.00" {
+		t.Fatalf("keep-by-default price signal broken: %+v", pack)
+	}
+	if pack.SuggestedAmount == "" || pack.CreateURL == "" {
+		t.Fatalf("incomplete pack: %+v", pack)
+	}
+}
+
+func TestRefreshPackCoverOnlyWarning(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	created := now.Add(-70 * 24 * time.Hour)
+	cover := "https://media-photos.depop.com/fixture/cover-only/P0.jpg"
+
+	emptyPhotos := RefreshPack(Product{
+		ItemID: "cover-fallback", ID: 1, Slug: "cover-fallback",
+		Description: "x", CreatedAt: created, Status: StatusActive,
+		CoverURL: cover, Price: Price{PriceAmount: "12.00", CurrencyName: "USD"},
+	}, now)
+	if !emptyPhotos.PhotosCoverOnly {
+		t.Fatal("expected photos_cover_only when Sync stored no photo_urls")
+	}
+	if len(emptyPhotos.PhotoURLs) != 1 || emptyPhotos.PhotoURLs[0] != cover {
+		t.Fatalf("want cover fallback in photo_urls, got %v", emptyPhotos.PhotoURLs)
+	}
+
+	single := RefreshPack(Product{
+		ItemID: "cover-single", ID: 2, Slug: "cover-single",
+		Description: "y", CreatedAt: created, Status: StatusActive,
+		CoverURL: cover, PhotoURLs: []string{cover},
+		Price: Price{PriceAmount: "12.00", CurrencyName: "USD"},
+	}, now)
+	if !single.PhotosCoverOnly {
+		t.Fatal("single photo_url should flag cover-only")
+	}
+	if single.PhotoCount != 1 {
+		t.Fatalf("photo_count=%d", single.PhotoCount)
+	}
+}
+
+func TestRefreshPackPrefersPendingDescription(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	p := Product{
+		ItemID: "pending-desc", ID: 3, Slug: "pending-desc",
+		Description: "original", PendingDescription: "approved rewrite",
+		CreatedAt: now.Add(-80 * 24 * time.Hour), Status: StatusActive,
+		PhotoURLs: []string{
+			"https://media-photos.depop.com/fixture/1.jpg",
+			"https://media-photos.depop.com/fixture/2.jpg",
+		},
+		Price: Price{PriceAmount: "25.00", CurrencyName: "USD"},
+	}
+	pack := RefreshPack(p, now)
+	if pack.PostDescription != "approved rewrite" {
+		t.Fatalf("post_description=%q", pack.PostDescription)
+	}
+	if pack.PhotosCoverOnly {
+		t.Fatal("two photos should not be cover-only")
 	}
 }
 

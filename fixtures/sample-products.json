@@ -5,6 +5,12 @@
       "slug": "sample-linen-blazer-navy-s",
       "description": "Navy linen blazer, size S. Light wear at cuffs. Smoke-free home.",
       "created_at": "2025-04-12T15:22:00Z",
+      "cover_url": "https://media-photos.depop.com/fixture/sample/blazer-1.jpg",
+      "photo_urls": [
+        "https://media-photos.depop.com/fixture/sample/blazer-1.jpg",
+        "https://media-photos.depop.com/fixture/sample/blazer-2.jpg",
+        "https://media-photos.depop.com/fixture/sample/blazer-3.jpg"
+      ],
       "price": { "price_amount": "48.00", "currency_name": "USD" }
     },
     {
@@ -12,6 +18,11 @@
       "slug": "sample-floral-midi-skirt-m",
       "description": "Floral midi skirt, M. Side zip. Worn twice.",
       "created_at": "2025-05-01T10:05:00Z",
+      "cover_url": "https://media-photos.depop.com/fixture/sample/skirt-cover.jpg",
+      "photo_urls": [
+        "https://media-photos.depop.com/fixture/sample/skirt-cover.jpg",
+        "https://media-photos.depop.com/fixture/sample/skirt-detail.jpg"
+      ],
       "price": { "price_amount": "22.00", "currency_name": "USD" }
     },
     {
@@ -19,6 +30,7 @@
       "slug": "sample-leather-crossbody-tan",
       "description": "Tan leather crossbody. Adjustable strap. Interior clean.",
       "created_at": "2025-06-18T18:40:00Z",
+      "cover_url": "https://media-photos.depop.com/fixture/sample/bag-cover-only.jpg",
       "price": { "price_amount": "65.00", "currency_name": "USD" }
     },
     {

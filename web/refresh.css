@@ -191,12 +191,59 @@
   cursor: pointer;
 }
 
+.blanket button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.blanket .select-all-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .pack-actions a.primary,
 .step-actions button.primary,
-.blanket button {
+.blanket button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+
+.warn-inline {
+  color: #8a4b12;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.cover-warn {
+  margin: 0 0 0.65rem;
+  padding: 0.55rem 0.7rem;
+  background: #fff6e8;
+  border: 1px solid #e6c089;
+  color: #6b3b0c;
+  font-size: 0.84rem;
+}
+
+.photo-count {
+  margin: 0 0 0.5rem;
+  font-size: 0.84rem;
+}
+
+.bulk-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-size: 0.86rem;
 }
 
 .steps {

@@ -3,6 +3,10 @@ const metaEl = document.getElementById("meta");
 const statusEl = document.getElementById("status");
 const exportSoldEl = document.getElementById("export-sold");
 const tabButtons = document.querySelectorAll(".tab");
+const staleBulkEl = document.getElementById("stale-bulk");
+const staleSelectAllEl = document.getElementById("stale-select-all");
+const staleRefreshSelectedEl = document.getElementById("stale-refresh-selected");
+const staleSelectedCountEl = document.getElementById("stale-selected-count");
 const rewriteDialog = document.getElementById("rewrite-dialog");
 const rewriteOriginalEl = document.getElementById("rewrite-original");
 const rewriteDraftEl = document.getElementById("rewrite-draft");
@@ -67,10 +71,44 @@ async function copyText(label, text) {
   }
 }
 
+function updateStaleBulkChrome() {
+  if (!staleBulkEl) return;
+  const onStale = activeTab === "stale";
+  staleBulkEl.hidden = !onStale;
+  if (!onStale) return;
+  const boxes = [...queueEl.querySelectorAll(".stale-select")];
+  const checked = boxes.filter((b) => b.checked);
+  if (staleSelectedCountEl) staleSelectedCountEl.textContent = String(checked.length);
+  if (staleRefreshSelectedEl) staleRefreshSelectedEl.disabled = checked.length === 0;
+  if (staleSelectAllEl && boxes.length) {
+    staleSelectAllEl.checked = checked.length === boxes.length;
+    staleSelectAllEl.indeterminate = checked.length > 0 && checked.length < boxes.length;
+  } else if (staleSelectAllEl) {
+    staleSelectAllEl.checked = false;
+    staleSelectAllEl.indeterminate = false;
+  }
+}
+
 function renderRow(product, index) {
   const li = document.createElement("li");
   li.className = "row";
   li.style.animationDelay = `${0.05 + index * 0.045}s`;
+  if (activeTab === "stale") {
+    li.classList.add("row-stale-select");
+  }
+
+  if (activeTab === "stale") {
+    const pick = document.createElement("label");
+    pick.className = "stale-pick";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.className = "stale-select";
+    cb.value = product.item_id;
+    cb.setAttribute("aria-label", "Select for Refresh");
+    cb.addEventListener("change", updateStaleBulkChrome);
+    pick.append(cb);
+    li.append(pick);
+  }
 
   if (product.cover_url) {
     const thumb = document.createElement("img");
@@ -251,22 +289,28 @@ function renderQueue() {
   queueEl.replaceChildren();
   renderMeta();
 
-  if (!catalog) return;
+  if (!catalog) {
+    updateStaleBulkChrome();
+    return;
+  }
 
   if (!catalog.synced_at) {
     renderEmpty(true, false);
+    updateStaleBulkChrome();
     return;
   }
 
   const products = visibleProducts();
   if (products.length === 0) {
     renderEmpty(false, true);
+    updateStaleBulkChrome();
     return;
   }
 
   products.forEach((product, index) => {
     queueEl.append(renderRow(product, index));
   });
+  updateStaleBulkChrome();
 }
 
 function setTab(tab) {
@@ -276,6 +320,30 @@ function setTab(tab) {
     btn.setAttribute("aria-selected", selected ? "true" : "false");
   });
   renderQueue();
+}
+
+if (staleSelectAllEl) {
+  staleSelectAllEl.addEventListener("change", () => {
+    queueEl.querySelectorAll(".stale-select").forEach((cb) => {
+      cb.checked = staleSelectAllEl.checked;
+    });
+    updateStaleBulkChrome();
+  });
+}
+
+if (staleRefreshSelectedEl) {
+  staleRefreshSelectedEl.addEventListener("click", () => {
+    const ids = [...queueEl.querySelectorAll(".stale-select:checked")].map(
+      (cb) => cb.value
+    );
+    if (!ids.length) {
+      showStatus("Select at least one stale listing", "error");
+      return;
+    }
+    const url = new URL("/refresh.html", location.origin);
+    url.searchParams.set("item_ids", ids.join(","));
+    location.href = url.pathname + url.search;
+  });
 }
 
 tabButtons.forEach((btn) => {

@@ -4,6 +4,9 @@ const viewEl = document.getElementById("view");
 const params = new URLSearchParams(location.search);
 const itemID = params.get("item_id") || "";
 const presetPrice = params.get("price") || "";
+const itemIDsParam = params.get("item_ids") || "";
+
+const BULK_KEY = "depop.refreshBulk";
 
 function showStatus(message, kind) {
   statusEl.hidden = !message;
@@ -34,6 +37,90 @@ function discountLocal(amount, pct) {
   return (next / 100).toFixed(2);
 }
 
+function readBulk() {
+  try {
+    const raw = sessionStorage.getItem(BULK_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.ids) || !data.ids.length) return null;
+    return {
+      ids: data.ids.map(String),
+      prices: data.prices && typeof data.prices === "object" ? data.prices : {},
+      index: Number.isFinite(data.index) ? data.index : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeBulk(bulk) {
+  if (!bulk || !bulk.ids || !bulk.ids.length) {
+    sessionStorage.removeItem(BULK_KEY);
+    return;
+  }
+  sessionStorage.setItem(
+    BULK_KEY,
+    JSON.stringify({
+      ids: bulk.ids,
+      prices: bulk.prices || {},
+      index: bulk.index || 0,
+    })
+  );
+}
+
+function clearBulk() {
+  sessionStorage.removeItem(BULK_KEY);
+}
+
+function startBulk(ids, prices) {
+  const clean = [...new Set((ids || []).map(String).filter(Boolean))];
+  if (!clean.length) return false;
+  writeBulk({ ids: clean, prices: prices || {}, index: 0 });
+  const first = clean[0];
+  const price = (prices && prices[first]) || "";
+  const url = new URL("/refresh.html", location.origin);
+  url.searchParams.set("item_id", first);
+  if (price) url.searchParams.set("price", price);
+  location.href = url.pathname + url.search;
+  return true;
+}
+
+function goBulkIndex(bulk, index) {
+  if (!bulk || index < 0 || index >= bulk.ids.length) return;
+  bulk.index = index;
+  writeBulk(bulk);
+  const id = bulk.ids[index];
+  const price = bulk.prices[id] || "";
+  const url = new URL("/refresh.html", location.origin);
+  url.searchParams.set("item_id", id);
+  if (price) url.searchParams.set("price", price);
+  location.href = url.pathname + url.search;
+}
+
+function selectedQueueRows() {
+  return [...viewEl.querySelectorAll(".row-select:checked")].map((cb) => {
+    const tr = cb.closest("tr");
+    return {
+      item_id: tr.dataset.itemId,
+      price: tr.querySelector(".chosen")?.value?.trim() || tr.dataset.old || "",
+    };
+  });
+}
+
+function updateSelectChrome() {
+  const boxes = [...viewEl.querySelectorAll(".row-select")];
+  const checked = boxes.filter((b) => b.checked);
+  const btn = document.getElementById("refresh-selected");
+  const countEl = document.getElementById("selected-count");
+  const master = document.getElementById("select-all");
+  if (countEl) countEl.textContent = String(checked.length);
+  if (btn) btn.disabled = checked.length === 0;
+  if (master && boxes.length) {
+    master.checked = checked.length === boxes.length;
+    master.indeterminate = checked.length > 0 && checked.length < boxes.length;
+  }
+}
+
 function renderQueue(data) {
   const items = data.items || [];
   metaEl.textContent = items.length
@@ -59,9 +146,15 @@ function renderQueue(data) {
       const waiting = item.pending_refresh_slug
         ? `<div class="keep">waiting on ${escapeHtml(item.pending_refresh_slug)}</div>`
         : "";
+      const photoBit = item.photos_cover_only
+        ? `<div class="warn-inline">cover only</div>`
+        : item.photo_count > 1
+          ? `<div class="keep">${item.photo_count} photos</div>`
+          : "";
       return `<tr data-item-id="${escapeAttr(item.item_id)}" data-old="${escapeAttr(item.price_amount)}" data-suggested="${escapeAttr(item.suggested_amount)}" data-suggested-pct="${item.suggested_percent}">
+        <td><input type="checkbox" class="row-select" aria-label="Select for Refresh" /></td>
         <td>${thumb}</td>
-        <td>${item.age_days}d${waiting}</td>
+        <td>${item.age_days}d${waiting}${photoBit}</td>
         <td>${escapeHtml(item.price_amount)}</td>
         <td class="${sugClass}">${escapeHtml(sugLabel)}</td>
         <td><input type="text" inputmode="decimal" class="chosen" value="${escapeAttr(chosen)}" aria-label="New listing price" /></td>
@@ -72,15 +165,18 @@ function renderQueue(data) {
 
   viewEl.innerHTML = `
     <div class="blanket">
+      <label class="select-all-label"><input type="checkbox" id="select-all" /> Select all</label>
+      <button type="button" class="primary" id="refresh-selected" disabled>Refresh selected (<span id="selected-count">0</span>)</button>
       <label for="blanket-pct">Blanket discount %</label>
       <input id="blanket-pct" type="number" min="0" max="90" step="1" value="" placeholder="0" />
       <button type="button" id="apply-blanket">Apply to all chosen</button>
       <button type="button" id="reset-keep">Reset to keep</button>
-      <span class="keep">Default is keep old price. Signals are Depop’s 15% / 25% presets.</span>
+      <span class="keep">Default is keep old price. Signals are Depop’s 15% / 25% presets. Nothing posts by itself.</span>
     </div>
     <table class="price-table">
       <thead>
         <tr>
+          <th></th>
           <th></th>
           <th>Age</th>
           <th>Old</th>
@@ -91,6 +187,32 @@ function renderQueue(data) {
       </thead>
       <tbody>${rows}</tbody>
     </table>`;
+
+  document.getElementById("select-all").addEventListener("change", (e) => {
+    viewEl.querySelectorAll(".row-select").forEach((cb) => {
+      cb.checked = e.target.checked;
+    });
+    updateSelectChrome();
+  });
+  viewEl.querySelectorAll(".row-select").forEach((cb) => {
+    cb.addEventListener("change", updateSelectChrome);
+  });
+  document.getElementById("refresh-selected").addEventListener("click", () => {
+    const selected = selectedQueueRows();
+    if (!selected.length) {
+      showStatus("Select at least one stale listing", "error");
+      return;
+    }
+    const prices = {};
+    selected.forEach((row) => {
+      prices[row.item_id] = row.price;
+    });
+    showStatus(`Starting Refresh for ${selected.length} listing(s)…`, "ok");
+    startBulk(
+      selected.map((r) => r.item_id),
+      prices
+    );
+  });
 
   document.getElementById("apply-blanket").addEventListener("click", () => {
     const pct = Number(document.getElementById("blanket-pct").value);
@@ -116,16 +238,60 @@ function renderQueue(data) {
       const chosen = tr.querySelector(".chosen")?.value?.trim();
       if (!chosen) return;
       e.preventDefault();
+      clearBulk();
       const url = new URL(a.href, location.origin);
       url.searchParams.set("price", chosen);
       location.href = url.pathname + url.search;
     });
   });
+  updateSelectChrome();
+}
+
+function renderBulkNav(bulk, item) {
+  if (!bulk) return "";
+  const idx = bulk.ids.indexOf(item.item_id);
+  const at = idx >= 0 ? idx : bulk.index || 0;
+  const n = bulk.ids.length;
+  const prevDisabled = at <= 0 ? "disabled" : "";
+  const nextDisabled = at >= n - 1 ? "disabled" : "";
+  return `
+    <div class="bulk-nav" data-bulk-index="${at}">
+      <span>Refreshing <strong>${at + 1}</strong> of <strong>${n}</strong> selected</span>
+      <div class="pack-actions">
+        <button type="button" id="bulk-prev" ${prevDisabled}>Previous</button>
+        <button type="button" id="bulk-next" ${nextDisabled}>Next</button>
+        <button type="button" id="bulk-done">Done / back to queue</button>
+      </div>
+    </div>`;
+}
+
+function bindBulkNav(bulk, item) {
+  if (!bulk) return;
+  const idx = bulk.ids.indexOf(item.item_id);
+  const at = idx >= 0 ? idx : bulk.index || 0;
+  bulk.index = at;
+  writeBulk(bulk);
+  const prev = document.getElementById("bulk-prev");
+  const next = document.getElementById("bulk-next");
+  const done = document.getElementById("bulk-done");
+  if (prev) {
+    prev.addEventListener("click", () => goBulkIndex(bulk, at - 1));
+  }
+  if (next) {
+    next.addEventListener("click", () => goBulkIndex(bulk, at + 1));
+  }
+  if (done) {
+    done.addEventListener("click", () => {
+      clearBulk();
+      location.href = "/refresh.html";
+    });
+  }
 }
 
 function renderPack(item) {
   metaEl.textContent = `${item.age_days} days old · ${money(item.price_amount, item.currency_name)}`;
   const photos = item.photo_urls || [];
+  const coverOnly = !!item.photos_cover_only;
   const photoHtml = photos.length
     ? photos
         .map(
@@ -135,16 +301,30 @@ function renderPack(item) {
         .join("")
     : `<p class="reason">No photo URLs stored yet. Sync again with extension 0.7.0+ or copy photos from the old listing.</p>`;
 
+  const coverWarn = coverOnly
+    ? `<p class="cover-warn" role="status">Cover only — Sync stored fewer than 2 photo URLs. Confirm you have every photo before creating the new listing (or re-Sync from Selling Hub).</p>`
+    : photos.length > 1
+      ? `<p class="keep photo-count">${photos.length} photo URLs in pack</p>`
+      : "";
+
   const chosen = presetPrice || item.pending_price || item.price_amount;
   const pendingBit = item.pending_refresh_slug
     ? `<p class="reason">Waiting for Sync to see <code>${escapeHtml(item.pending_refresh_slug)}</code>. Then delete the old listing.</p>`
     : "";
 
+  let bulk = readBulk();
+  if (bulk && !bulk.ids.includes(item.item_id)) {
+    // Deep-link outside current bulk session — leave session intact for return.
+    bulk = null;
+  }
+
   viewEl.innerHTML = `
     <p class="eyebrow"><a href="/refresh.html">← All stale</a></p>
+    ${renderBulkNav(bulk, item)}
     <div class="pack">
       <section>
         <h2>Photos</h2>
+        ${coverWarn}
         <div class="photos">${photoHtml}</div>
         <div class="pack-actions" style="margin-top:0.6rem">
           <button type="button" id="copy-photos" ${photos.length ? "" : "disabled"}>Copy photo URLs</button>
@@ -210,7 +390,15 @@ function renderPack(item) {
       </section>
     </div>`;
 
+  bindBulkNav(bulk, item);
+
   const chosenEl = document.getElementById("chosen-price");
+  chosenEl.addEventListener("change", () => {
+    const session = readBulk();
+    if (!session || !session.ids.includes(item.item_id)) return;
+    session.prices[item.item_id] = chosenEl.value.trim();
+    writeBulk(session);
+  });
   document.getElementById("copy-desc").addEventListener("click", () =>
     copyText("description", item.post_description || "")
   );
@@ -219,9 +407,11 @@ function renderPack(item) {
   );
   document.getElementById("use-keep").addEventListener("click", () => {
     chosenEl.value = item.price_amount;
+    chosenEl.dispatchEvent(new Event("change"));
   });
   document.getElementById("use-signal").addEventListener("click", () => {
     chosenEl.value = item.suggested_amount;
+    chosenEl.dispatchEvent(new Event("change"));
   });
   const copyPhotos = document.getElementById("copy-photos");
   if (copyPhotos) {
@@ -268,6 +458,16 @@ function escapeAttr(s) {
 async function load() {
   showStatus("");
   try {
+    if (!itemID && itemIDsParam) {
+      const ids = itemIDsParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (ids.length) {
+        startBulk(ids, {});
+        return;
+      }
+    }
     if (itemID) {
       const res = await fetch(`/api/refresh/item?item_id=${encodeURIComponent(itemID)}`);
       const text = await res.text();
