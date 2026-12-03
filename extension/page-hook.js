@@ -1,13 +1,52 @@
 /**
- * MAIN-world hook. Injected via chrome.scripting.executeScript (bypasses page CSP).
- * Captures shop/products pages. Exposes __depop_mgr_origFetch for pagination.
+ * MAIN-world hook. Injected via chrome.scripting.executeScript (bypasses page CSP)
+ * and also as a document_start MAIN content script on Selling Hub.
+ * Captures shop product list pages. Exposes __depop_mgr_origFetch for pagination.
  */
 (function () {
   if (window.__depop_mgr_hooked) return;
   window.__depop_mgr_hooked = true;
 
   const KEY = "__depop_mgr_capture";
-  const MATCH = "/api/v1/shop/products/";
+
+  function isProductsUrl(url) {
+    const u = String(url || "");
+    return (
+      u.indexOf("/api/v1/shop/products/") !== -1 ||
+      u.indexOf("/products/by-status/") !== -1 ||
+      u.indexOf("/shops/me/products/search/") !== -1
+    );
+  }
+
+  function productList(page) {
+    if (!page || typeof page !== "object") return null;
+    if (Array.isArray(page.products)) return page.products;
+    if (Array.isArray(page.objects)) return page.objects;
+    if (Array.isArray(page.data)) return page.data;
+    return null;
+  }
+
+  function pageCursor(page) {
+    const meta = page && page.meta;
+    const info = (page && (page.page_info || page.pageInfo)) || {};
+    return (
+      (meta && meta.cursor) ||
+      info.cursor ||
+      info.next_cursor ||
+      info.after ||
+      info.end_cursor ||
+      ""
+    );
+  }
+
+  function pageEnded(page) {
+    const meta = page && page.meta;
+    if (meta && typeof meta.end === "boolean") return !!meta.end;
+    const info = (page && (page.page_info || page.pageInfo)) || {};
+    if (typeof info.has_more === "boolean") return !info.has_more;
+    if (typeof info.hasMore === "boolean") return !info.hasMore;
+    return false;
+  }
 
   function headersToObject(h) {
     const out = {};
@@ -67,7 +106,8 @@
   function store(text, requestHeaders, requestUrl) {
     try {
       const page = JSON.parse(text);
-      if (!page || !Array.isArray(page.products)) return;
+      const list = productList(page);
+      if (!list) return;
 
       const accumulate = !!window.__depop_mgr_accumulate;
       let state = readState();
@@ -90,8 +130,8 @@
       for (let i = 0; i < state.products.length; i++) {
         seen[state.products[i].id] = true;
       }
-      for (let i = 0; i < page.products.length; i++) {
-        const p = page.products[i];
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
         if (p && p.id != null && !seen[p.id]) {
           seen[p.id] = true;
           state.products.push(p);
@@ -99,13 +139,23 @@
       }
 
       state.pages += 1;
-      state.end = !!(page.meta && page.meta.end);
-      state.cursor = (page.meta && page.meta.cursor) || "";
+      state.end = pageEnded(page);
+      state.cursor = pageCursor(page);
       state.headers = authOnly(requestHeaders);
       state.url = requestUrl || state.url;
       state.at = Date.now();
       // Keep first raw page for callers that expect capture.page
-      if (!state.page) state.page = page;
+      if (!state.page) {
+        state.page = {
+          products: list,
+          meta: {
+            cursor: state.cursor,
+            end: state.end,
+          },
+          page_info: page.page_info || page.pageInfo || null,
+          raw_keys: Object.keys(page),
+        };
+      }
 
       sessionStorage.setItem(KEY, JSON.stringify(state));
     } catch {
@@ -137,7 +187,7 @@
     }
 
     const p = origFetch.apply(this, args);
-    if (url.indexOf(MATCH) !== -1) {
+    if (isProductsUrl(url)) {
       const capturedHeaders = reqHeaders;
       const capturedUrl = url;
       p.then(function (res) {
@@ -167,10 +217,7 @@
     return origSetHeader.apply(this, arguments);
   };
   XMLHttpRequest.prototype.send = function () {
-    if (
-      this.__depop_mgr_url &&
-      String(this.__depop_mgr_url).indexOf(MATCH) !== -1
-    ) {
+    if (this.__depop_mgr_url && isProductsUrl(this.__depop_mgr_url)) {
       const capturedHeaders = this.__depop_mgr_headers || {};
       const capturedUrl = String(this.__depop_mgr_url);
       this.addEventListener("load", function () {

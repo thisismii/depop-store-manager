@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Depop Store Manager Sync",
-  "version": "0.7.3",
+  "version": "0.7.5",
   "description": "Sync Selling Hub, show stale count, open Refresh. Record Post is a capture test — no auto-post.",
   "action": {
     "default_popup": "popup.html",
@@ -15,5 +15,13 @@
     "https://www.depop.com/*",
     "https://webapi.depop.com/*",
     "http://127.0.0.1:8787/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://www.depop.com/sellinghub/*"],
+      "js": ["page-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
   ]
 }
