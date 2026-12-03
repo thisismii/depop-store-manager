@@ -104,7 +104,7 @@ function renderRow(product, index) {
     cb.type = "checkbox";
     cb.className = "stale-select";
     cb.value = product.item_id;
-    cb.setAttribute("aria-label", "Select for Refresh");
+    cb.setAttribute("aria-label", "Select for Relist");
     cb.addEventListener("change", updateStaleBulkChrome);
     pick.append(cb);
     li.append(pick);
@@ -144,7 +144,7 @@ function renderRow(product, index) {
     const refresh = document.createElement("span");
     refresh.className = "badge refresh";
     refresh.textContent =
-      refreshCount === 1 ? "1 refresh" : `${refreshCount} refreshes`;
+      refreshCount === 1 ? "1 relist" : `${refreshCount} relists`;
     top.append(refresh);
   }
 
@@ -221,7 +221,7 @@ function renderRow(product, index) {
 
   const refreshLink = document.createElement("a");
   refreshLink.href = `/refresh.html?item_id=${encodeURIComponent(product.item_id)}`;
-  refreshLink.textContent = "Refresh";
+  refreshLink.textContent = "Relist";
   if (product.status && product.status !== "active") {
     refreshLink.hidden = true;
   }

@@ -78,7 +78,7 @@ async function openRefresh() {
   openRefreshBtn.disabled = true;
   try {
     await openLocalUrl(REFRESH_URL);
-    setStatus("Opened Refresh queue", "ok");
+    setStatus("Opened Relist queue", "ok");
   } catch (err) {
     setStatus(shortError(err.message || err), "error");
   }

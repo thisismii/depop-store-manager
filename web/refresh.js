@@ -152,7 +152,7 @@ function renderQueue(data) {
           ? `<div class="keep">${item.photo_count} photos</div>`
           : "";
       return `<tr data-item-id="${escapeAttr(item.item_id)}" data-old="${escapeAttr(item.price_amount)}" data-suggested="${escapeAttr(item.suggested_amount)}" data-suggested-pct="${item.suggested_percent}">
-        <td><input type="checkbox" class="row-select" aria-label="Select for Refresh" /></td>
+        <td><input type="checkbox" class="row-select" aria-label="Select for Relist" /></td>
         <td>${thumb}</td>
         <td>${item.age_days}d${waiting}${photoBit}</td>
         <td>${escapeHtml(item.price_amount)}</td>
@@ -166,7 +166,7 @@ function renderQueue(data) {
   viewEl.innerHTML = `
     <div class="blanket">
       <label class="select-all-label"><input type="checkbox" id="select-all" /> Select all</label>
-      <button type="button" class="primary" id="refresh-selected" disabled>Refresh selected (<span id="selected-count">0</span>)</button>
+      <button type="button" class="primary" id="refresh-selected" disabled>Relist selected (<span id="selected-count">0</span>)</button>
       <label for="blanket-pct">Blanket discount %</label>
       <input id="blanket-pct" type="number" min="0" max="90" step="1" value="" placeholder="0" />
       <button type="button" id="apply-blanket">Apply to all chosen</button>
@@ -207,7 +207,7 @@ function renderQueue(data) {
     selected.forEach((row) => {
       prices[row.item_id] = row.price;
     });
-    showStatus(`Starting Refresh for ${selected.length} listing(s)…`, "ok");
+    showStatus(`Starting Relist for ${selected.length} listing(s)…`, "ok");
     startBulk(
       selected.map((r) => r.item_id),
       prices
@@ -256,7 +256,7 @@ function renderBulkNav(bulk, item) {
   const nextDisabled = at >= n - 1 ? "disabled" : "";
   return `
     <div class="bulk-nav" data-bulk-index="${at}">
-      <span>Refreshing <strong>${at + 1}</strong> of <strong>${n}</strong> selected</span>
+      <span>Relisting <strong>${at + 1}</strong> of <strong>${n}</strong> selected</span>
       <div class="pack-actions">
         <button type="button" id="bulk-prev" ${prevDisabled}>Previous</button>
         <button type="button" id="bulk-next" ${nextDisabled}>Next</button>
@@ -288,6 +288,21 @@ function bindBulkNav(bulk, item) {
   }
 }
 
+function syncPriceModeChrome(mode, item, chosenEl) {
+  const keepBtn = document.getElementById("price-keep");
+  const cutBtn = document.getElementById("price-cut");
+  const cutControls = document.getElementById("cut-controls");
+  if (keepBtn) keepBtn.setAttribute("aria-pressed", mode === "keep" ? "true" : "false");
+  if (cutBtn) cutBtn.setAttribute("aria-pressed", mode === "cut" ? "true" : "false");
+  if (cutControls) cutControls.hidden = mode !== "cut";
+  if (mode === "keep") {
+    chosenEl.value = item.price_amount;
+  } else if (!chosenEl.value || chosenEl.value === item.price_amount) {
+    chosenEl.value = item.suggested_amount || discountLocal(item.price_amount, 15);
+  }
+  chosenEl.dispatchEvent(new Event("change"));
+}
+
 function renderPack(item) {
   metaEl.textContent = `${item.age_days} days old · ${money(item.price_amount, item.currency_name)}`;
   const photos = item.photo_urls || [];
@@ -304,10 +319,12 @@ function renderPack(item) {
   const coverWarn = coverOnly
     ? `<p class="cover-warn" role="status">Cover only — Sync stored fewer than 2 photo URLs. Confirm you have every photo before creating the new listing (or re-Sync from Selling Hub).</p>`
     : photos.length > 1
-      ? `<p class="keep photo-count">${photos.length} photo URLs in pack</p>`
+      ? `<p class="keep photo-count">${photos.length} photos in pack</p>`
       : "";
 
   const chosen = presetPrice || item.pending_price || item.price_amount;
+  const startCut =
+    String(chosen) !== "" && String(chosen) !== String(item.price_amount);
   const pendingBit = item.pending_refresh_slug
     ? `<p class="reason">Waiting for Sync to see <code>${escapeHtml(item.pending_refresh_slug)}</code>. Then delete the old listing.</p>`
     : "";
@@ -318,57 +335,56 @@ function renderPack(item) {
     bulk = null;
   }
 
+  const cutLabel = item.suggested_percent
+    ? `Cut (−${item.suggested_percent}%)`
+    : "Cut";
+
   viewEl.innerHTML = `
     <p class="eyebrow"><a href="/refresh.html">← All stale</a></p>
     ${renderBulkNav(bulk, item)}
     <div class="pack">
+      <section class="jump-card">
+        <h2>Create on Depop</h2>
+        <p class="reason">You create the listing. Tool only opens Depop. Nothing posts or deletes by itself.</p>
+        <div class="price-toggle" role="group" aria-label="Price for new listing">
+          <button type="button" class="toggle-btn" id="price-keep" aria-pressed="${startCut ? "false" : "true"}">Keep ${escapeHtml(money(item.price_amount, item.currency_name))}</button>
+          <button type="button" class="toggle-btn" id="price-cut" aria-pressed="${startCut ? "true" : "false"}">${escapeHtml(cutLabel)}</button>
+        </div>
+        <div id="cut-controls" class="cut-controls" ${startCut ? "" : "hidden"}>
+          <p class="reason">${escapeHtml(item.suggested_reason || "Optional cut. No auto discount.")}</p>
+          <div class="pack-actions">
+            <button type="button" id="use-signal" ${item.suggested_percent ? "" : "disabled"}>Use ${
+              item.suggested_percent ? `${item.suggested_percent}% signal` : "signal"
+            }</button>
+            <button type="button" id="use-15">15% off</button>
+            <button type="button" id="use-25">25% off</button>
+          </div>
+        </div>
+        <label class="chosen-price-label">
+          You will post
+          <input id="chosen-price" type="text" inputmode="decimal" value="${escapeAttr(chosen)}" />
+        </label>
+        <div class="jump-actions">
+          <a class="primary jump-primary" id="open-depop-create" href="${escapeAttr(item.create_url)}" target="_blank" rel="noopener">Open Depop create</a>
+          <button type="button" class="ghost" id="copy-price">Copy price</button>
+        </div>
+      </section>
       <section>
-        <h2>Photos</h2>
+        <h2>Exact pack</h2>
+        <p class="reason">Description and photos stay exact by default. Copy only if you need them for the create form.</p>
         ${coverWarn}
         <div class="photos">${photoHtml}</div>
-        <div class="pack-actions" style="margin-top:0.6rem">
+        <pre class="copy-block" id="post-desc">${escapeHtml(item.post_description || "")}</pre>
+        <div class="pack-actions">
+          <button type="button" id="copy-desc">Copy description</button>
           <button type="button" id="copy-photos" ${photos.length ? "" : "disabled"}>Copy photo URLs</button>
         </div>
       </section>
       <section>
-        <h2>Description to post</h2>
-        <pre class="copy-block" id="post-desc">${escapeHtml(item.post_description || "")}</pre>
-        <div class="pack-actions">
-          <button type="button" id="copy-desc">Copy description</button>
-        </div>
-      </section>
-      <section class="price-card">
-        <h2>Price for the new listing</h2>
-        <p class="reason">${escapeHtml(item.suggested_reason || "")}</p>
-        <div class="price-row">
-          <span><strong>Old</strong>${escapeHtml(money(item.price_amount, item.currency_name))}</span>
-          <span><strong>Signal</strong>${
-            item.suggested_percent
-              ? escapeHtml(`${item.suggested_amount} (−${item.suggested_percent}%)`)
-              : "keep"
-          }</span>
-        </div>
-        <label>
-          You will post
-          <input id="chosen-price" type="text" inputmode="decimal" value="${escapeAttr(chosen)}" />
-        </label>
-        <div class="pack-actions" style="margin-top:0.65rem">
-          <button type="button" id="use-keep">Keep old</button>
-          <button type="button" id="use-signal" ${item.suggested_percent ? "" : "disabled"}>Use signal</button>
-          <button type="button" id="copy-price">Copy price</button>
-        </div>
-      </section>
-      <section>
-        <h2>Repost steps</h2>
+        <h2>After you post</h2>
         <ol class="steps">
           <li>
-            Copy description and price. Open photos and save them if needed.
-            <div class="step-actions">
-              <a class="primary" href="${escapeAttr(item.create_url)}" target="_blank" rel="noopener">Open Depop create</a>
-            </div>
-          </li>
-          <li>
-            After the new listing is live, paste its URL. This does not post or delete anything.
+            Paste the new listing URL. Saves a local plan only — does not post or delete.
             <input id="new-url" type="url" placeholder="https://www.depop.com/products/…" value="${
               item.pending_refresh_slug
                 ? escapeAttr("https://www.depop.com/products/" + item.pending_refresh_slug + "/")
@@ -380,7 +396,7 @@ function renderPack(item) {
             ${pendingBit}
           </li>
           <li>
-            Delete the old listing on Depop after the new one is up.
+            Confirm delete of the old listing on Depop after the new one is live.
             <div class="step-actions">
               <a href="${escapeAttr(item.old_listing_url)}" target="_blank" rel="noopener">Open old listing</a>
             </div>
@@ -393,26 +409,38 @@ function renderPack(item) {
   bindBulkNav(bulk, item);
 
   const chosenEl = document.getElementById("chosen-price");
-  chosenEl.addEventListener("change", () => {
+  const priceLabel = document.querySelector(".chosen-price-label");
+
+  function persistChosen() {
     const session = readBulk();
     if (!session || !session.ids.includes(item.item_id)) return;
     session.prices[item.item_id] = chosenEl.value.trim();
     writeBulk(session);
-  });
+  }
+
+  function setMode(mode) {
+    syncPriceModeChrome(mode, item, chosenEl);
+    if (priceLabel) priceLabel.hidden = mode === "keep";
+    if (mode === "keep") {
+      chosenEl.readOnly = true;
+    } else {
+      chosenEl.readOnly = false;
+      priceLabel.hidden = false;
+    }
+  }
+
+  chosenEl.addEventListener("change", persistChosen);
+  document.getElementById("price-keep").addEventListener("click", () => setMode("keep"));
+  document.getElementById("price-cut").addEventListener("click", () => setMode("cut"));
+  setMode(startCut ? "cut" : "keep");
+  bindCutPresets(item, chosenEl);
+
   document.getElementById("copy-desc").addEventListener("click", () =>
     copyText("description", item.post_description || "")
   );
   document.getElementById("copy-price").addEventListener("click", () =>
     copyText("price", chosenEl.value.trim())
   );
-  document.getElementById("use-keep").addEventListener("click", () => {
-    chosenEl.value = item.price_amount;
-    chosenEl.dispatchEvent(new Event("change"));
-  });
-  document.getElementById("use-signal").addEventListener("click", () => {
-    chosenEl.value = item.suggested_amount;
-    chosenEl.dispatchEvent(new Event("change"));
-  });
   const copyPhotos = document.getElementById("copy-photos");
   if (copyPhotos) {
     copyPhotos.addEventListener("click", () =>
@@ -434,13 +462,40 @@ function renderPack(item) {
       const text = await res.text();
       if (!res.ok) throw new Error(text || `${res.status}`);
       showStatus(
-        "Plan saved locally. Post if you have not yet, then delete the old listing, then Sync.",
+        "Plan saved locally. Confirm create if needed, then confirm delete of the old listing, then Sync.",
         "ok"
       );
     } catch (err) {
       showStatus(err.message, "error");
     }
   });
+}
+
+function bindCutPresets(item, chosenEl) {
+  const signal = document.getElementById("use-signal");
+  const use15 = document.getElementById("use-15");
+  const use25 = document.getElementById("use-25");
+  if (signal && !signal.dataset.bound) {
+    signal.dataset.bound = "1";
+    signal.addEventListener("click", () => {
+      chosenEl.value = item.suggested_amount || discountLocal(item.price_amount, 15);
+      chosenEl.dispatchEvent(new Event("change"));
+    });
+  }
+  if (use15 && !use15.dataset.bound) {
+    use15.dataset.bound = "1";
+    use15.addEventListener("click", () => {
+      chosenEl.value = discountLocal(item.price_amount, 15);
+      chosenEl.dispatchEvent(new Event("change"));
+    });
+  }
+  if (use25 && !use25.dataset.bound) {
+    use25.dataset.bound = "1";
+    use25.addEventListener("click", () => {
+      chosenEl.value = discountLocal(item.price_amount, 25);
+      chosenEl.dispatchEvent(new Event("change"));
+    });
+  }
 }
 
 function escapeHtml(s) {
@@ -481,7 +536,7 @@ async function load() {
     if (!res.ok) throw new Error(text || `${res.status}`);
     renderQueue(JSON.parse(text));
   } catch (err) {
-    metaEl.textContent = "Could not load refresh queue";
+    metaEl.textContent = "Could not load Relist queue";
     showStatus(err.message, "error");
   }
 }

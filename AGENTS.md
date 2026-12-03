@@ -32,7 +32,7 @@ Shop identity comes from env (`DEPOP_SHOP_ID`, `DEPOP_SHOP_USERNAME`) — never 
 ```
 extension/     Chrome MV3 — Sync Active+Sold; Record Post captures one real create (no auto-write)
 cmd/server/    Go HTTP on 127.0.0.1:8787 — /api/sync, /api/catalog, /api/rewrite, /api/refresh, static web/
-web/           Dashboard — Active / Sold / Stale; Rewrite modal; Refresh stale queue + pack
+web/           Dashboard — Active / Sold / Stale; Rewrite modal; Relist stale queue + pack (`/refresh.html`)
 internal/store Catalog JSON in data/catalog.json (gitignored; survives restart)
 internal/rewrite Description rewrite (OpenAI-compatible or heuristic)
 fixtures/      Synthetic offline data only
@@ -63,7 +63,7 @@ Public presentation endpoints were flaky / blocked for Sync.
 - Fixture UI → live Selling Hub Sync → full-catalog scroll capture + disk persistence
 - Merge-safe store + Active/Sold status + `item_id` / `first_listed_at`
 - Rewrite description for sales (draft → Copy / Approve local `pending_description`)
-- Refresh helper — stale price-review queue + per-item pack (copy desc/photos/price, open Depop create, paste new URL, then delete old). No silent Depop write.
+- Relist helper — stale price-review queue + per-item pack (exact desc/photos, keep/cut price, open Depop create, paste new URL, then delete old). No silent Depop write.
 - **North-star:** exact stale relist + confirmed delete old + keep `item_id` (see [`docs/HANDOFF.md`](docs/HANDOFF.md)).
 - **Next slices:** Photos-on-Refresh → exact pack fidelity → assisted create/delete (still human-gated). Then listed-for / payout.
 
@@ -103,6 +103,6 @@ go test ./...
 go build -o /dev/null ./cmd/server
 ```
 
-**Dashboard / Refresh UI:** `./start` then open `http://127.0.0.1:8787/` (and `/refresh.html`). Catalog lives in gitignored `data/` — Sync from Chrome extension is **local-only**; cloud agents should use fixtures / empty catalog / unit tests, not live Selling Hub.
+**Dashboard / Relist UI:** `./start` then open `http://127.0.0.1:8787/` (and `/refresh.html`). Catalog lives in gitignored `data/` — Sync from Chrome extension is **local-only**; cloud agents should use fixtures / empty catalog / unit tests, not live Selling Hub.
 
 **Do not:** commit `.env`, `data/`, real listing dumps, or shipping addresses. Prefer PRs from feature branches.
