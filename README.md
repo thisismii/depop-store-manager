@@ -86,6 +86,12 @@ Or: `go run ./cmd/server -root .`
 - `.env` is gitignored; only `.env.example` is committed
 - Do not commit shipping addresses, captures with tokens, or screen recordings
 
+## Hosted deploy (optional)
+
+Ops scaffolding for a small GCP VM (e.g. Always Free–eligible `e2-micro`) lives under [`deploy/`](deploy/). systemd unit, Caddy / Cloudflare Tunnel examples, and env names — **no secrets**. The Go process should stay on `127.0.0.1:8787` behind TLS + a v0 access gate (basic auth or Cloudflare Access). Always Free is **not** a forever guarantee; external IPv4, egress, wrong disk type/region, and snapshots are common bill surprises — see `deploy/README.md`.
+
+The Chrome extension still targets loopback until a separate slice adds a configurable API base URL. Hosting does **not** enable silent Depop writes.
+
 ## Docs for agents / contributors
 
 - [`AGENTS.md`](AGENTS.md) — architecture and product rules

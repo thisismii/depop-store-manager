@@ -1,0 +1,13 @@
+# Copy to /etc/caddy/Caddyfile and replace DOMAIN + password hash.
+# Generate hash: caddy hash-password
+# Do not commit real hashes tied to production passwords if they are sensitive.
+
+DOMAIN {
+	# v0 gate until app-level seller auth exists. Protects / and /api/*.
+	basicauth {
+		keishi $2a$14$REPLACE_WITH_OUTPUT_OF_caddy_hash-password
+	}
+
+	encode gzip
+	reverse_proxy 127.0.0.1:8787
+}

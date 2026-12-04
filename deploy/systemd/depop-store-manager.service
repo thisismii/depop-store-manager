@@ -1,0 +1,24 @@
+[Unit]
+Description=Depop Store Manager (local dashboard/API)
+Documentation=https://github.com/thisismii/depop-store-manager
+After=network.target
+
+[Service]
+Type=simple
+User=depop
+Group=depop
+WorkingDirectory=/opt/depop-store-manager
+EnvironmentFile=-/etc/depop-store-manager.env
+# Loopback only — put Caddy or cloudflared in front. Do not bind 0.0.0.0.
+ExecStart=/opt/depop-store-manager/depop-server -addr 127.0.0.1:8787 -root /opt/depop-store-manager
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/depop-store-manager /opt/depop-store-manager/data
+
+[Install]
+WantedBy=multi-user.target
