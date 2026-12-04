@@ -26,27 +26,33 @@ var ErrNotSynced = errors.New("catalog not synced")
 
 // Product is a listing row in local snake_case store shape.
 type Product struct {
-	ItemID             string     `json:"item_id"`
-	ID                 int64      `json:"id"`
-	Slug               string     `json:"slug"`
-	Description        string     `json:"description"`
-	PendingDescription string     `json:"pending_description,omitempty"`
-	CreatedAt          time.Time  `json:"created_at"`
-	FirstListedAt      time.Time  `json:"first_listed_at"`
-	SoldAt             *time.Time `json:"sold_at,omitempty"`
-	Status             string     `json:"status"`
-	ListedFor          string     `json:"listed_for"` // Source in her books
-	Location           string     `json:"location"`
-	Gross              string     `json:"gross,omitempty"` // net from her books when known
-	BooksTitle         string     `json:"books_title,omitempty"`
-	BooksReviewOK      bool       `json:"books_review_ok,omitempty"` // human confirmed nickname match
-	RefreshCount       int        `json:"refresh_count"`
-	CoverURL           string     `json:"cover_url"`
-	PhotoURLs          []string   `json:"photo_urls,omitempty"`
-	PendingRefreshSlug string     `json:"pending_refresh_slug,omitempty"`
-	PendingPrice       string     `json:"pending_price,omitempty"`
-	DepopIDHistory     []int64    `json:"depop_id_history,omitempty"`
-	Price              Price      `json:"price"`
+	ItemID                  string     `json:"item_id"`
+	ID                      int64      `json:"id"`
+	Slug                    string     `json:"slug"`
+	Description             string     `json:"description"`
+	PendingDescription      string     `json:"pending_description,omitempty"`
+	CreatedAt               time.Time  `json:"created_at"`
+	FirstListedAt           time.Time  `json:"first_listed_at"`
+	SoldAt                  *time.Time `json:"sold_at,omitempty"`
+	Status                  string     `json:"status"`
+	ListedFor               string     `json:"listed_for"` // Source in her books
+	Location                string     `json:"location"`
+	Gross                   string     `json:"gross,omitempty"` // net from her books when known
+	BooksTitle              string     `json:"books_title,omitempty"`
+	BooksReviewOK           bool       `json:"books_review_ok,omitempty"` // human confirmed nickname match
+	RefreshCount            int        `json:"refresh_count"`
+	CoverURL                string     `json:"cover_url"`
+	PhotoURLs               []string   `json:"photo_urls,omitempty"`
+	PendingRefreshSlug      string     `json:"pending_refresh_slug,omitempty"`
+	PendingPrice            string     `json:"pending_price,omitempty"`
+	DepopIDHistory          []int64    `json:"depop_id_history,omitempty"`
+	RelistPhase             string     `json:"relist_phase,omitempty"`
+	RelistOldDepopID        int64      `json:"relist_old_depop_id,omitempty"`
+	RelistOldSlug           string     `json:"relist_old_slug,omitempty"`
+	RelistPlannedAt         time.Time  `json:"relist_planned_at,omitempty"`
+	RelistCreatedAt         time.Time  `json:"relist_created_at,omitempty"`
+	RelistDeleteConfirmedAt time.Time  `json:"relist_delete_confirmed_at,omitempty"`
+	Price                   Price      `json:"price"`
 }
 
 type Price struct {
@@ -74,27 +80,33 @@ type catalogFile struct {
 }
 
 type productPayload struct {
-	ItemID             string   `json:"item_id"`
-	ID                 int64    `json:"id"`
-	Slug               string   `json:"slug"`
-	Description        string   `json:"description"`
-	PendingDescription string   `json:"pending_description,omitempty"`
-	CreatedAt          string   `json:"created_at"`
-	FirstListedAt      string   `json:"first_listed_at"`
-	SoldAt             string   `json:"sold_at,omitempty"`
-	Status             string   `json:"status"`
-	ListedFor          string   `json:"listed_for"`
-	Location           string   `json:"location"`
-	Gross              string   `json:"gross,omitempty"`
-	BooksTitle         string   `json:"books_title,omitempty"`
-	BooksReviewOK      bool     `json:"books_review_ok,omitempty"`
-	RefreshCount       int      `json:"refresh_count"`
-	CoverURL           string   `json:"cover_url"`
-	PhotoURLs          []string `json:"photo_urls,omitempty"`
-	PendingRefreshSlug string   `json:"pending_refresh_slug,omitempty"`
-	PendingPrice       string   `json:"pending_price,omitempty"`
-	DepopIDHistory     []int64  `json:"depop_id_history,omitempty"`
-	Price              Price    `json:"price"`
+	ItemID                  string   `json:"item_id"`
+	ID                      int64    `json:"id"`
+	Slug                    string   `json:"slug"`
+	Description             string   `json:"description"`
+	PendingDescription      string   `json:"pending_description,omitempty"`
+	CreatedAt               string   `json:"created_at"`
+	FirstListedAt           string   `json:"first_listed_at"`
+	SoldAt                  string   `json:"sold_at,omitempty"`
+	Status                  string   `json:"status"`
+	ListedFor               string   `json:"listed_for"`
+	Location                string   `json:"location"`
+	Gross                   string   `json:"gross,omitempty"`
+	BooksTitle              string   `json:"books_title,omitempty"`
+	BooksReviewOK           bool     `json:"books_review_ok,omitempty"`
+	RefreshCount            int      `json:"refresh_count"`
+	CoverURL                string   `json:"cover_url"`
+	PhotoURLs               []string `json:"photo_urls,omitempty"`
+	PendingRefreshSlug      string   `json:"pending_refresh_slug,omitempty"`
+	PendingPrice            string   `json:"pending_price,omitempty"`
+	DepopIDHistory          []int64  `json:"depop_id_history,omitempty"`
+	RelistPhase             string   `json:"relist_phase,omitempty"`
+	RelistOldDepopID        int64    `json:"relist_old_depop_id,omitempty"`
+	RelistOldSlug           string   `json:"relist_old_slug,omitempty"`
+	RelistPlannedAt         string   `json:"relist_planned_at,omitempty"`
+	RelistCreatedAt         string   `json:"relist_created_at,omitempty"`
+	RelistDeleteConfirmedAt string   `json:"relist_delete_confirmed_at,omitempty"`
+	Price                   Price    `json:"price"`
 }
 
 // CatalogStore reads and merges data/catalog.json.
@@ -225,7 +237,7 @@ func (s *CatalogStore) Merge(incoming []Product, syncedAt time.Time, reconcile b
 			}
 			// Keep item_id, first_listed_at, listed_for, location, gross,
 			// books_title, books_review_ok, refresh_count, pending_description,
-			// pending_refresh_slug, pending_price, history, sold_at.
+			// pending_refresh_slug, pending_price, relist_*, history, sold_at.
 			if old.ItemID == "" {
 				old.ItemID = newItemID()
 			}
@@ -350,6 +362,7 @@ func retargetProduct(old Product, in Product, status string, syncedAt time.Time)
 	old.PendingRefreshSlug = ""
 	old.PendingPrice = ""
 	old.PendingDescription = ""
+	ClearRelistPhaseAfterRetarget(&old)
 	if old.ItemID == "" {
 		old.ItemID = newItemID()
 	}
@@ -488,28 +501,49 @@ func toPayload(p Product) productPayload {
 		soldAt = p.SoldAt.UTC().Format(time.RFC3339)
 	}
 	return productPayload{
-		ItemID:             p.ItemID,
-		ID:                 p.ID,
-		Slug:               p.Slug,
-		Description:        p.Description,
-		PendingDescription: p.PendingDescription,
-		CreatedAt:          p.CreatedAt.UTC().Format(time.RFC3339),
-		FirstListedAt:      p.FirstListedAt.UTC().Format(time.RFC3339),
-		SoldAt:             soldAt,
-		Status:             p.Status,
-		ListedFor:          p.ListedFor,
-		Location:           p.Location,
-		Gross:              p.Gross,
-		BooksTitle:         p.BooksTitle,
-		BooksReviewOK:      p.BooksReviewOK,
-		RefreshCount:       p.RefreshCount,
-		CoverURL:           p.CoverURL,
-		PhotoURLs:          append([]string(nil), p.PhotoURLs...),
-		PendingRefreshSlug: p.PendingRefreshSlug,
-		PendingPrice:       p.PendingPrice,
-		DepopIDHistory:     hist,
-		Price:              p.Price,
+		ItemID:                  p.ItemID,
+		ID:                      p.ID,
+		Slug:                    p.Slug,
+		Description:             p.Description,
+		PendingDescription:      p.PendingDescription,
+		CreatedAt:               p.CreatedAt.UTC().Format(time.RFC3339),
+		FirstListedAt:           p.FirstListedAt.UTC().Format(time.RFC3339),
+		SoldAt:                  soldAt,
+		Status:                  p.Status,
+		ListedFor:               p.ListedFor,
+		Location:                p.Location,
+		Gross:                   p.Gross,
+		BooksTitle:              p.BooksTitle,
+		BooksReviewOK:           p.BooksReviewOK,
+		RefreshCount:            p.RefreshCount,
+		CoverURL:                p.CoverURL,
+		PhotoURLs:               append([]string(nil), p.PhotoURLs...),
+		PendingRefreshSlug:      p.PendingRefreshSlug,
+		PendingPrice:            p.PendingPrice,
+		DepopIDHistory:          hist,
+		RelistPhase:             NormalizeRelistPhase(p.RelistPhase),
+		RelistOldDepopID:        p.RelistOldDepopID,
+		RelistOldSlug:           p.RelistOldSlug,
+		RelistPlannedAt:         formatOptionalTime(p.RelistPlannedAt),
+		RelistCreatedAt:         formatOptionalTime(p.RelistCreatedAt),
+		RelistDeleteConfirmedAt: formatOptionalTime(p.RelistDeleteConfirmedAt),
+		Price:                   p.Price,
 	}
+}
+
+func formatOptionalTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
+func parseOptionalTime(s string) (time.Time, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}, nil
+	}
+	return parseCreatedAt(s)
 }
 
 // ParseSyncPayload maps a Depop page (or our own shape) into a SyncRequest.
@@ -873,28 +907,46 @@ func parseProducts(in []productPayload) ([]Product, error) {
 			soldAt = &st
 		}
 		status := normalizeStatus(p.Status)
+		plannedAt, err := parseOptionalTime(p.RelistPlannedAt)
+		if err != nil {
+			return nil, fmt.Errorf("product %d relist_planned_at: %w", p.ID, err)
+		}
+		createdRelistAt, err := parseOptionalTime(p.RelistCreatedAt)
+		if err != nil {
+			return nil, fmt.Errorf("product %d relist_created_at: %w", p.ID, err)
+		}
+		deleteConfirmedAt, err := parseOptionalTime(p.RelistDeleteConfirmedAt)
+		if err != nil {
+			return nil, fmt.Errorf("product %d relist_delete_confirmed_at: %w", p.ID, err)
+		}
 		out = append(out, Product{
-			ItemID:             p.ItemID,
-			ID:                 p.ID,
-			Slug:               p.Slug,
-			Description:        p.Description,
-			PendingDescription: p.PendingDescription,
-			CreatedAt:          ts.UTC(),
-			FirstListedAt:      first,
-			SoldAt:             soldAt,
-			Status:             status,
-			ListedFor:          p.ListedFor,
-			Location:           p.Location,
-			Gross:              p.Gross,
-			BooksTitle:         p.BooksTitle,
-			BooksReviewOK:      p.BooksReviewOK,
-			RefreshCount:       p.RefreshCount,
-			CoverURL:           p.CoverURL,
-			PhotoURLs:          append([]string(nil), p.PhotoURLs...),
-			PendingRefreshSlug: p.PendingRefreshSlug,
-			PendingPrice:       p.PendingPrice,
-			DepopIDHistory:     append([]int64(nil), p.DepopIDHistory...),
-			Price:              p.Price,
+			ItemID:                  p.ItemID,
+			ID:                      p.ID,
+			Slug:                    p.Slug,
+			Description:             p.Description,
+			PendingDescription:      p.PendingDescription,
+			CreatedAt:               ts.UTC(),
+			FirstListedAt:           first,
+			SoldAt:                  soldAt,
+			Status:                  status,
+			ListedFor:               p.ListedFor,
+			Location:                p.Location,
+			Gross:                   p.Gross,
+			BooksTitle:              p.BooksTitle,
+			BooksReviewOK:           p.BooksReviewOK,
+			RefreshCount:            p.RefreshCount,
+			CoverURL:                p.CoverURL,
+			PhotoURLs:               append([]string(nil), p.PhotoURLs...),
+			PendingRefreshSlug:      p.PendingRefreshSlug,
+			PendingPrice:            p.PendingPrice,
+			DepopIDHistory:          append([]int64(nil), p.DepopIDHistory...),
+			RelistPhase:             NormalizeRelistPhase(p.RelistPhase),
+			RelistOldDepopID:        p.RelistOldDepopID,
+			RelistOldSlug:           p.RelistOldSlug,
+			RelistPlannedAt:         plannedAt,
+			RelistCreatedAt:         createdRelistAt,
+			RelistDeleteConfirmedAt: deleteConfirmedAt,
+			Price:                   p.Price,
 		})
 	}
 	return out, nil

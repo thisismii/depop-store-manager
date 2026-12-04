@@ -3,9 +3,9 @@
 Living list from shop-owner interviews + build constraints.  
 Agents: do not invent items the owner did not endorse.
 
-**Last updated:** 2026-12-03 (bulk exact Refresh + photos pack)
+**Last updated:** 2026-12-03 (assisted Relist create + confirm-delete)
 
-Active plan: [`docs/plans/2026-12-03-bulk-exact-refresh.md`](docs/plans/2026-12-03-bulk-exact-refresh.md) (pairs with [`docs/plans/2026-11-18-photos-on-refresh.md`](docs/plans/2026-11-18-photos-on-refresh.md))
+Active plan: [`docs/plans/2026-12-03-assisted-relist-create.md`](docs/plans/2026-12-03-assisted-relist-create.md) (north-star Phase B/C; pairs with exact-relist / photos / Relist UX plans)
 
 ## How to read
 
@@ -19,7 +19,8 @@ Active plan: [`docs/plans/2026-12-03-bulk-exact-refresh.md`](docs/plans/2026-12-
 ## Must
 
 1. **Rewrite description for sales** — ✅ Done. Dashboard Rewrite → draft (seller format) → Copy / Approve (`pending_description` local only; no Depop write). Optional `OPENAI_API_KEY` for LLM; heuristic fallback otherwise.
-2. **Refresh listing** — ✅ Helper done. Stale queue reviews old vs new price (keep by default; 15%/25% signals; optional blanket %). Pack copies description (pending rewrite if approved), photo URLs, price; opens Depop create. Paste new listing URL → local plan; delete old on Depop; Sync retargets `item_id`. **Does not post or delete on Depop.** True auto create/delete still blocked until Network capture.
+2. **Refresh listing** — ✅ Helper done. Stale queue reviews old vs new price (keep by default; 15%/25% signals; optional blanket %). Pack copies description (pending rewrite if approved), photo URLs, price; opens Depop create. Paste new listing URL → local plan; delete old on Depop; Sync retargets `item_id`. **Does not post or delete on Depop.**
+2b. **Assisted Relist create + confirm-delete** — 🔧 In progress (`docs/plans/2026-12-03-assisted-relist-create.md`). Local phase machine (`planned` → `created` → `delete_confirmed` → `retargeted`), confirm UX, fixture create payload, extension fill/copy assist on create. **Still no silent Depop write.** Live Record Post + real create/delete = Human-later.
 
 ## Should
 

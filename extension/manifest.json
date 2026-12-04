@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Depop Store Manager Sync",
-  "version": "0.7.4",
-  "description": "Sync Selling Hub, show stale count, open Relist. Record Post is a capture test — no auto-post.",
+  "version": "0.8.0",
+  "description": "Sync Selling Hub, Relist assist on create (fill/copy only — no auto-post), Record Post capture.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "Depop Store Manager Sync"
@@ -15,5 +15,12 @@
     "https://www.depop.com/*",
     "https://webapi.depop.com/*",
     "http://127.0.0.1:8787/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://www.depop.com/products/create/*", "https://www.depop.com/products/create"],
+      "js": ["create-assist.js"],
+      "run_at": "document_idle"
+    }
   ]
 }

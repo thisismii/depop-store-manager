@@ -10,18 +10,18 @@ import (
 
 // ReviewCandidate is a possible catalog match for a books row.
 type ReviewCandidate struct {
-	Score      float64
-	ProductID  int64
-	ItemID     string
-	FirstLine  string
-	ListPrice  string
-	SoldAt     string
-	ListingURL string
+	Score         float64
+	ProductID     int64
+	ItemID        string
+	FirstLine     string
+	ListPrice     string
+	SoldAt        string
+	ListingURL    string
 	AlreadySeeded bool
-	BooksTitle string
-	ListedFor  string
-	Gross      string
-	Location   string
+	BooksTitle    string
+	ListedFor     string
+	Gross         string
+	Location      string
 }
 
 // UnmatchedReview is a books row with no (or weak) automatic seed.
@@ -128,12 +128,12 @@ func BuildBooksReview(cat *Catalog, rows []BooksRow, threshold float64) BooksRev
 		num++
 		cands := topCandidates(row.Item, sold, 3)
 		ur := UnmatchedReview{
-			Num:      num,
-			Item:     row.Item,
-			Location: row.Location,
-			Source:   row.Source,
-			Month:    "",
-			Gross:    row.Gross,
+			Num:        num,
+			Item:       row.Item,
+			Location:   row.Location,
+			Source:     row.Source,
+			Month:      "",
+			Gross:      row.Gross,
 			Candidates: cands,
 		}
 		if !row.Month.IsZero() {

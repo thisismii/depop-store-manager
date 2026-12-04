@@ -303,10 +303,57 @@ function syncPriceModeChrome(mode, item, chosenEl) {
   chosenEl.dispatchEvent(new Event("change"));
 }
 
+function phaseLabel(phase) {
+  switch (phase) {
+    case "planned":
+      return "planned — confirm create on Depop";
+    case "created":
+      return "created — confirm delete old";
+    case "delete_confirmed":
+      return "delete confirmed — Sync to retarget";
+    case "retargeted":
+      return "retargeted — identity kept";
+    default:
+      return "not started";
+  }
+}
+
+function renderPhaseSteps(phase) {
+  const steps = [
+    { id: "planned", label: "Confirm Relist" },
+    { id: "created", label: "Created" },
+    { id: "delete_confirmed", label: "Delete confirmed" },
+    { id: "retargeted", label: "Retargeted" },
+  ];
+  const order = { "": 0, planned: 1, created: 2, delete_confirmed: 3, retargeted: 4 };
+  const cur = order[phase] || 0;
+  return `<ol class="phase-rail" aria-label="Relist progress">
+    ${steps
+      .map((s, i) => {
+        const n = i + 1;
+        const state = cur > n ? "done" : cur === n ? "current" : "todo";
+        return `<li data-state="${state}">${escapeHtml(s.label)}</li>`;
+      })
+      .join("")}
+  </ol>`;
+}
+
+async function postRelist(body) {
+  const res = await fetch("/api/refresh/relist", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(text || `${res.status}`);
+  return JSON.parse(text);
+}
+
 function renderPack(item) {
   metaEl.textContent = `${item.age_days} days old · ${money(item.price_amount, item.currency_name)}`;
   const photos = item.photo_urls || [];
   const coverOnly = !!item.photos_cover_only;
+  const phase = item.relist_phase || "";
   const photoHtml = photos.length
     ? photos
         .map(
@@ -326,7 +373,7 @@ function renderPack(item) {
   const startCut =
     String(chosen) !== "" && String(chosen) !== String(item.price_amount);
   const pendingBit = item.pending_refresh_slug
-    ? `<p class="reason">Waiting for Sync to see <code>${escapeHtml(item.pending_refresh_slug)}</code>. Then delete the old listing.</p>`
+    ? `<p class="reason">Waiting for Sync to see <code>${escapeHtml(item.pending_refresh_slug)}</code>.</p>`
     : "";
 
   let bulk = readBulk();
@@ -339,13 +386,19 @@ function renderPack(item) {
     ? `Cut (−${item.suggested_percent}%)`
     : "Cut";
 
+  const confirmCreateDisabled = phase === "created" || phase === "delete_confirmed" || phase === "retargeted";
+  const confirmCreatedDisabled = phase !== "planned" && phase !== "created";
+  const confirmDeleteDisabled = phase !== "created" && phase !== "delete_confirmed";
+
   viewEl.innerHTML = `
     <p class="eyebrow"><a href="/refresh.html">← All stale</a></p>
     ${renderBulkNav(bulk, item)}
     <div class="pack">
       <section class="jump-card">
-        <h2>Create on Depop</h2>
-        <p class="reason">You create the listing. Tool only opens Depop. Nothing posts or deletes by itself.</p>
+        <h2>Relist with confirms</h2>
+        <p class="phase-status" role="status">Phase: <strong>${escapeHtml(phaseLabel(phase))}</strong></p>
+        ${renderPhaseSteps(phase)}
+        <p class="reason">Confirm before create and before delete. Extension may fill/copy the pack — you still click Post on Depop. Nothing silent-submits.</p>
         <div class="price-toggle" role="group" aria-label="Price for new listing">
           <button type="button" class="toggle-btn" id="price-keep" aria-pressed="${startCut ? "false" : "true"}">Keep ${escapeHtml(money(item.price_amount, item.currency_name))}</button>
           <button type="button" class="toggle-btn" id="price-cut" aria-pressed="${startCut ? "true" : "false"}">${escapeHtml(cutLabel)}</button>
@@ -365,7 +418,8 @@ function renderPack(item) {
           <input id="chosen-price" type="text" inputmode="decimal" value="${escapeAttr(chosen)}" />
         </label>
         <div class="jump-actions">
-          <a class="primary jump-primary" id="open-depop-create" href="${escapeAttr(item.create_url)}" target="_blank" rel="noopener">Open Depop create</a>
+          <button type="button" class="jump-primary" id="confirm-relist" ${confirmCreateDisabled ? "disabled" : ""}>1. Confirm Relist + open create</button>
+          <a class="ghost jump-link" id="open-depop-create" href="${escapeAttr(item.create_url)}" target="_blank" rel="noopener">Open Depop create only</a>
           <button type="button" class="ghost" id="copy-price">Copy price</button>
         </div>
       </section>
@@ -384,24 +438,26 @@ function renderPack(item) {
         <h2>After you post</h2>
         <ol class="steps">
           <li>
-            Paste the new listing URL. Saves a local plan only — does not post or delete.
+            Paste the new listing URL, then confirm created (local only — does not post or delete).
             <input id="new-url" type="url" placeholder="https://www.depop.com/products/…" value="${
               item.pending_refresh_slug
                 ? escapeAttr("https://www.depop.com/products/" + item.pending_refresh_slug + "/")
                 : ""
             }" />
             <div class="step-actions">
-              <button type="button" class="primary" id="save-plan">Save plan</button>
+              <button type="button" class="primary" id="confirm-created" ${confirmCreatedDisabled ? "disabled" : ""}>2. Confirm created</button>
+              <button type="button" class="ghost" id="save-plan">Save URL only</button>
             </div>
             ${pendingBit}
           </li>
           <li>
             Confirm delete of the old listing on Depop after the new one is live.
             <div class="step-actions">
-              <a href="${escapeAttr(item.old_listing_url)}" target="_blank" rel="noopener">Open old listing</a>
+              <button type="button" class="primary" id="confirm-delete" ${confirmDeleteDisabled ? "disabled" : ""}>3. Confirm delete old</button>
+              <a href="${escapeAttr(item.old_listing_url)}" target="_blank" rel="noopener" id="open-old-listing">Open old listing</a>
             </div>
           </li>
-          <li>Sync. Helper retargets this item to the new Depop id and keeps first-listed date.</li>
+          <li>4. Sync. Helper retargets this item to the new Depop id and keeps <code>item_id</code> / first-listed date.</li>
         </ol>
       </section>
     </div>`;
@@ -447,6 +503,78 @@ function renderPack(item) {
       copyText("photo URLs", photos.join("\n"))
     );
   }
+
+  document.getElementById("confirm-relist").addEventListener("click", async () => {
+    showStatus("");
+    const ok = window.confirm(
+      "Confirm Relist?\n\nThis saves a local plan and opens Depop create with an assist pack.\nYou still click Post on Depop — nothing auto-posts."
+    );
+    if (!ok) {
+      showStatus("Relist not confirmed.", "error");
+      return;
+    }
+    try {
+      const data = await postRelist({
+        item_id: item.item_id,
+        action: "plan",
+        price_amount: chosenEl.value.trim(),
+        open_assist: true,
+      });
+      showStatus(data.note || "Relist planned. Opening Depop create…", "ok");
+      window.open(data.create_url || item.create_url, "_blank", "noopener");
+      // Reload pack so phase chrome updates.
+      setTimeout(() => load(), 400);
+    } catch (err) {
+      showStatus(err.message, "error");
+    }
+  });
+
+  document.getElementById("confirm-created").addEventListener("click", async () => {
+    showStatus("");
+    const url = document.getElementById("new-url").value.trim();
+    if (!url) {
+      showStatus("Paste the new listing URL first", "error");
+      return;
+    }
+    const ok = window.confirm(
+      "Confirm the new listing is live?\n\nSaves the URL locally and advances to delete-confirm.\nDoes not post or delete on Depop."
+    );
+    if (!ok) return;
+    try {
+      const data = await postRelist({
+        item_id: item.item_id,
+        action: "created",
+        price_amount: chosenEl.value.trim(),
+        listing_url: url,
+      });
+      showStatus(data.note || "Created phase saved.", "ok");
+      setTimeout(() => load(), 300);
+    } catch (err) {
+      showStatus(err.message, "error");
+    }
+  });
+
+  document.getElementById("confirm-delete").addEventListener("click", async () => {
+    showStatus("");
+    const ok = window.confirm(
+      "Confirm delete of the OLD listing?\n\nThis records a local confirm only.\nYou still delete on Depop yourself (open old listing). No silent delete."
+    );
+    if (!ok) return;
+    try {
+      const data = await postRelist({
+        item_id: item.item_id,
+        action: "delete",
+      });
+      showStatus(data.note || "Delete confirmed locally. Sync after old listing is gone.", "ok");
+      if (item.old_listing_url) {
+        window.open(item.old_listing_url, "_blank", "noopener");
+      }
+      setTimeout(() => load(), 300);
+    } catch (err) {
+      showStatus(err.message, "error");
+    }
+  });
+
   document.getElementById("save-plan").addEventListener("click", async () => {
     showStatus("");
     try {
@@ -462,9 +590,10 @@ function renderPack(item) {
       const text = await res.text();
       if (!res.ok) throw new Error(text || `${res.status}`);
       showStatus(
-        "Plan saved locally. Confirm create if needed, then confirm delete of the old listing, then Sync.",
+        "URL saved locally. Prefer Confirm created when the new listing is live, then confirm delete, then Sync.",
         "ok"
       );
+      setTimeout(() => load(), 300);
     } catch (err) {
       showStatus(err.message, "error");
     }

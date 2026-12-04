@@ -43,7 +43,7 @@ In practice that means:
 | Description rewrite → local `pending_description` | Works (LLM optional) |
 | Refresh helper (queue + pack: copy desc/photos/price, open create URL) | Works — **human** creates on Depop |
 | Paste new URL → `pending_refresh_slug` → Sync retargets `item_id` | Works in store |
-| **Automated** create + delete from extension | **Not done** — Record Post can capture one create for research; no silent write |
+| **Automated** create + delete from extension | **Partial** — confirm UX + phase machine + create fill/copy assist; Record Post capture; **no silent write**; live create/delete still Human-later |
 | Full create-form parity (condition, brand, sizes, shipping address ids, all photos) | Partial — Sync has hub fields; Refresh pack is mainly desc/photos/price |
 
 So the **north-star path is partially manual today**. Cloud work should close gaps toward exact pack + safer delete confirmation + identity tests — **without** turning on silent Depop writes until explicitly planned and human-gated.
@@ -128,7 +128,7 @@ See [`docs/plans/README.md`](plans/README.md).
 - **Cloud** checkpoints: agent must pass before PR.
 - **Human-later**: Sync / real Depop — leave `needs_human`; do not fake pass.
 - Active related plan: [`2026-11-18-photos-on-refresh.md`](plans/2026-11-18-photos-on-refresh.md) (feeds exact relist photo fidelity).
-- New work toward auto/assisted create+delete: **new plan required** with grill/confirm gates; link this handoff.
+- Assisted create+delete: [`2026-12-03-assisted-relist-create.md`](plans/2026-12-03-assisted-relist-create.md) — confirm-gated phase machine + create assist (no silent write); Human-later for live Depop.
 
 ---
 

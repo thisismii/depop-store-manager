@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "source": "relist-pack",
+  "item_id": "00000000-0000-4000-8000-000000000001",
+  "old_depop_id": 900001,
+  "old_slug": "sample-linen-blazer-navy-s",
+  "description": "Navy linen blazer, size S. Light wear at cuffs. Smoke-free home.",
+  "price_amount": "48.00",
+  "currency_name": "USD",
+  "photo_urls": [
+    "https://media-photos.depop.com/fixture/sample/blazer-1.jpg",
+    "https://media-photos.depop.com/fixture/sample/blazer-2.jpg",
+    "https://media-photos.depop.com/fixture/sample/blazer-3.jpg"
+  ],
+  "photo_count": 3,
+  "photos_cover_only": false,
+  "create_url": "https://www.depop.com/products/create/",
+  "old_listing_url": "https://www.depop.com/products/sample-linen-blazer-navy-s/",
+  "confirm_required": true,
+  "gaps": [
+    "brand / size / condition / shipping not in Sync pack yet — fill on Depop if needed"
+  ],
+  "note": "Synthetic fixture only. Human must confirm and click Post on Depop. Helper never silent-submits."
+}
