@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -154,6 +155,8 @@ func main() {
 	mux.HandleFunc("POST /api/rewrite", handleRewrite(cs, rewriter))
 	mux.HandleFunc("POST /api/rewrite/approve", handleRewriteApprove(cs))
 	mux.HandleFunc("GET /api/export/sold.csv", handleExportSoldCSV(cs))
+	mux.HandleFunc("GET /api/export/catalog.csv", handleExportCatalogCSV(cs))
+	mux.HandleFunc("POST /api/import/catalog.csv", handleImportCatalogCSV(cs))
 	mux.HandleFunc("GET /api/refresh", handleRefreshQueue(cs))
 	mux.HandleFunc("GET /api/refresh/item", handleRefreshItem(cs))
 	mux.HandleFunc("POST /api/refresh/plan", handleRefreshPlan(cs))
@@ -487,6 +490,91 @@ func handleExportSoldCSV(cs *store.CatalogStore) http.HandlerFunc {
 		if _, err := store.WriteSoldCSV(w, cat.Products); err != nil {
 			log.Printf("export sold csv: %v", err)
 		}
+	}
+}
+
+func handleExportCatalogCSV(cs *store.CatalogStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cat, err := cs.Load()
+		if errors.Is(err, store.ErrNotSynced) {
+			// Empty portable export (header only) so a new laptop can still download schema.
+			name := "depop-catalog-" + time.Now().UTC().Format("2006-01-02") + ".csv"
+			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+			if _, err := store.WriteCatalogCSV(w, nil); err != nil {
+				log.Printf("export catalog csv: %v", err)
+			}
+			return
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		name := "depop-catalog-" + time.Now().UTC().Format("2006-01-02") + ".csv"
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		if _, err := store.WriteCatalogCSV(w, cat.Products); err != nil {
+			log.Printf("export catalog csv: %v", err)
+		}
+	}
+}
+
+func handleImportCatalogCSV(cs *store.CatalogStore) http.HandlerFunc {
+	const maxImport = 16 << 20 // 16 MiB
+	return func(w http.ResponseWriter, r *http.Request) {
+		var (
+			body []byte
+			err  error
+		)
+		ct := r.Header.Get("Content-Type")
+		if strings.HasPrefix(ct, "multipart/form-data") {
+			if err := r.ParseMultipartForm(maxImport); err != nil {
+				http.Error(w, "multipart: "+err.Error(), http.StatusBadRequest)
+				return
+			}
+			file, _, err := r.FormFile("file")
+			if err != nil {
+				http.Error(w, "file field required", http.StatusBadRequest)
+				return
+			}
+			defer file.Close()
+			body, err = io.ReadAll(io.LimitReader(file, maxImport+1))
+			if err != nil {
+				http.Error(w, "read file: "+err.Error(), http.StatusBadRequest)
+				return
+			}
+		} else {
+			body, err = io.ReadAll(io.LimitReader(r.Body, maxImport+1))
+			if err != nil {
+				http.Error(w, "read body: "+err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+		if len(body) > maxImport {
+			http.Error(w, "body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		products, err := store.ReadCatalogCSV(bytes.NewReader(body))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		cat, res, err := cs.MergeCatalogCSV(products)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]any{
+			"ok":            true,
+			"rows":          res.Rows,
+			"inserted":      res.Inserted,
+			"updated":       res.Updated,
+			"skipped":       res.Skipped,
+			"product_count": cat.ProductCount,
+			"total_rows":    len(cat.Products),
+			"synced_at":     cat.SyncedAt.Format(time.RFC3339),
+			"note":          "Merged by item_id. Local catalog remains canonical. Does not write to Depop.",
+		})
 	}
 }
 

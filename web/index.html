@@ -17,6 +17,11 @@
       <p id="meta" class="meta">Loading…</p>
       <div class="header-actions">
         <a class="export-btn" href="/refresh.html">Relist stale</a>
+        <a class="export-btn" id="export-catalog" href="/api/export/catalog.csv" download>Export catalog CSV</a>
+        <label class="export-btn import-catalog-label">
+          Import catalog CSV
+          <input type="file" id="import-catalog" accept=".csv,text/csv" hidden />
+        </label>
         <a class="export-btn" id="export-sold" href="/api/export/sold.csv" download>Export sold CSV</a>
         <a class="export-btn" href="/books-review">Books review</a>
       </div>

@@ -34,6 +34,7 @@ Active plan: [`docs/plans/2026-12-03-assisted-relist-create.md`](docs/plans/2026
 - **Listed-for / payout view** — tag listing with a person/consignor; on Sold show grouped “owe X for a,b,c” with prices (seller totals; no auto % yet). Schema field `listed_for` already reserved.
 - Full photo set for Refresh — look up live from Depop at Refresh time (dashboard only stores `cover_url` for ID)
 - **Local SKU** — code for books / consignor / variant tracking. Depop SKU is drafts-table only (not on Sell now); optional later write-through.
+- **Portable catalog CSV** — export/import by `item_id` (Phase B); Sheets / hosted later. Plan: [`docs/plans/2026-12-03-csv-catalog-export.md`](docs/plans/2026-12-03-csv-catalog-export.md).
 - Shipping, buyer reviews, orders — stay on Depop for early versions
 
 ## Never (until the owner says otherwise)

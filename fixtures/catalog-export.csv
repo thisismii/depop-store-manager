@@ -1,0 +1,8 @@
+item_id,id,slug,status,description,pending_description,created_at,first_listed_at,sold_at,listed_for,location,gross,books_title,books_review_ok,refresh_count,cover_url,photo_urls,pending_refresh_slug,pending_price,depop_id_history,price_amount,currency_name,relist_phase,relist_old_depop_id,relist_old_slug
+fixture-item-0001-aaaa-bbbb-ccc1,900001,sample-linen-blazer-navy-s,active,"Navy linen blazer, size S. Light wear at cuffs. Smoke-free home.","Navy linen blazer
+
+• Brand: Unknown
+• Size: S
+• Condition: Light wear at cuffs",2025-04-12T15:22:00Z,2025-04-12T15:22:00Z,,,,,,false,1,https://media-photos.depop.com/fixture/sample/blazer-1.jpg,https://media-photos.depop.com/fixture/sample/blazer-1.jpg|https://media-photos.depop.com/fixture/sample/blazer-2.jpg|https://media-photos.depop.com/fixture/sample/blazer-3.jpg,,,800001,48.00,USD,,,
+fixture-item-0002-aaaa-bbbb-ccc2,900002,sample-floral-midi-skirt-m,active,"Floral midi skirt, M. Side zip. Worn twice.",,2025-05-01T10:05:00Z,2025-05-01T10:05:00Z,,,,,,false,0,https://media-photos.depop.com/fixture/sample/skirt-cover.jpg,https://media-photos.depop.com/fixture/sample/skirt-cover.jpg|https://media-photos.depop.com/fixture/sample/skirt-detail.jpg,,,,22.00,USD,,,
+fixture-item-0003-aaaa-bbbb-ccc3,900099,sample-sold-crossbody,sold,Tan leather crossbody. Adjustable strap.,,2025-06-18T18:40:00Z,2025-03-01T08:00:00Z,2026-09-14T03:00:00Z,Alex,Shelf A,33.26,Tan leather crossbody,true,0,https://media-photos.depop.com/fixture/sample/bag-cover-only.jpg,https://media-photos.depop.com/fixture/sample/bag-cover-only.jpg,,,,65.00,USD,,,
