@@ -27,7 +27,7 @@ function shortError(text) {
 async function showVersion() {
   try {
     const man = chrome.runtime.getManifest();
-    versionEl.textContent = `Extension v${man.version} — Record Post is a capture test, not auto-repost`;
+    versionEl.textContent = `Extension v${man.version} — Relist assist never auto-posts`;
   } catch {
     versionEl.textContent = "Extension version unknown";
   }

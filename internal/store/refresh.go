@@ -213,6 +213,20 @@ func (s *CatalogStore) SetRefreshPlan(itemID, priceAmount, listingRaw string) (*
 			return nil, fmt.Errorf("paste the new listing URL (needs the slug)")
 		}
 		p.PendingRefreshSlug = ref.Slug
+		// Paste-URL path is the legacy "created" signal; keep phase machine in sync.
+		phase := NormalizeRelistPhase(p.RelistPhase)
+		if phase == RelistPhaseIdle || phase == RelistPhasePlanned || phase == RelistPhaseCreated {
+			p.RelistPhase = RelistPhaseCreated
+			if p.RelistOldDepopID == 0 {
+				p.RelistOldDepopID = p.ID
+			}
+			if p.RelistOldSlug == "" {
+				p.RelistOldSlug = p.Slug
+			}
+			if p.RelistCreatedAt.IsZero() {
+				p.RelistCreatedAt = time.Now().UTC()
+			}
+		}
 	}
 	if p.PendingRefreshSlug == "" && p.PendingPrice == "" {
 		return nil, fmt.Errorf("price or new listing url required")
@@ -234,28 +248,34 @@ func FormatCentsMust(amount string) string {
 
 // RefreshQueueItem is one stale row for the price-review / refresh page.
 type RefreshQueueItem struct {
-	ItemID             string   `json:"item_id"`
-	ProductID          int64    `json:"product_id"`
-	Slug               string   `json:"slug"`
-	CoverURL           string   `json:"cover_url"`
-	PhotoURLs          []string `json:"photo_urls"`
-	PhotoCount         int      `json:"photo_count"`
-	PhotosCoverOnly    bool     `json:"photos_cover_only"`
-	Description        string   `json:"description"`
-	PostDescription    string   `json:"post_description"`
-	PendingDescription string   `json:"pending_description,omitempty"`
-	AgeDays            int      `json:"age_days"`
-	PriceAmount        string   `json:"price_amount"`
-	Currency           string   `json:"currency_name"`
-	SuggestedAmount    string   `json:"suggested_amount"`
-	SuggestedPercent   int      `json:"suggested_percent"`
-	SuggestedReason    string   `json:"suggested_reason"`
-	PendingPrice       string   `json:"pending_price,omitempty"`
-	PendingRefreshSlug string   `json:"pending_refresh_slug,omitempty"`
-	RefreshCount       int      `json:"refresh_count"`
-	ListingURL         string   `json:"listing_url"`
-	CreateURL          string   `json:"create_url"`
-	OldListingURL      string   `json:"old_listing_url"`
+	ItemID                  string   `json:"item_id"`
+	ProductID               int64    `json:"product_id"`
+	Slug                    string   `json:"slug"`
+	CoverURL                string   `json:"cover_url"`
+	PhotoURLs               []string `json:"photo_urls"`
+	PhotoCount              int      `json:"photo_count"`
+	PhotosCoverOnly         bool     `json:"photos_cover_only"`
+	Description             string   `json:"description"`
+	PostDescription         string   `json:"post_description"`
+	PendingDescription      string   `json:"pending_description,omitempty"`
+	AgeDays                 int      `json:"age_days"`
+	PriceAmount             string   `json:"price_amount"`
+	Currency                string   `json:"currency_name"`
+	SuggestedAmount         string   `json:"suggested_amount"`
+	SuggestedPercent        int      `json:"suggested_percent"`
+	SuggestedReason         string   `json:"suggested_reason"`
+	PendingPrice            string   `json:"pending_price,omitempty"`
+	PendingRefreshSlug      string   `json:"pending_refresh_slug,omitempty"`
+	RefreshCount            int      `json:"refresh_count"`
+	ListingURL              string   `json:"listing_url"`
+	CreateURL               string   `json:"create_url"`
+	OldListingURL           string   `json:"old_listing_url"`
+	RelistPhase             string   `json:"relist_phase,omitempty"`
+	RelistOldDepopID        int64    `json:"relist_old_depop_id,omitempty"`
+	RelistOldSlug           string   `json:"relist_old_slug,omitempty"`
+	RelistPlannedAt         string   `json:"relist_planned_at,omitempty"`
+	RelistCreatedAt         string   `json:"relist_created_at,omitempty"`
+	RelistDeleteConfirmedAt string   `json:"relist_delete_confirmed_at,omitempty"`
 }
 
 // PhotosForPack returns URLs to copy into a new listing and whether Sync
@@ -283,27 +303,44 @@ func RefreshPack(p Product, now time.Time) RefreshQueueItem {
 	sug := SuggestRefreshPrice(p.Price.PriceAmount, age)
 	photos, coverOnly := PhotosForPack(p)
 	return RefreshQueueItem{
-		ItemID:             p.ItemID,
-		ProductID:          p.ID,
-		Slug:               p.Slug,
-		CoverURL:           p.CoverURL,
-		PhotoURLs:          photos,
-		PhotoCount:         len(photos),
-		PhotosCoverOnly:    coverOnly,
-		Description:        p.Description,
-		PostDescription:    p.PostDescription(),
-		PendingDescription: p.PendingDescription,
-		AgeDays:            age,
-		PriceAmount:        p.Price.PriceAmount,
-		Currency:           p.Price.CurrencyName,
-		SuggestedAmount:    sug.Suggested,
-		SuggestedPercent:   sug.Percent,
-		SuggestedReason:    sug.Reason,
-		PendingPrice:       p.PendingPrice,
-		PendingRefreshSlug: p.PendingRefreshSlug,
-		RefreshCount:       p.RefreshCount,
-		ListingURL:         p.ListingURL(),
-		CreateURL:          CreateListingURL,
-		OldListingURL:      p.ListingURL(),
+		ItemID:                  p.ItemID,
+		ProductID:               p.ID,
+		Slug:                    p.Slug,
+		CoverURL:                p.CoverURL,
+		PhotoURLs:               photos,
+		PhotoCount:              len(photos),
+		PhotosCoverOnly:         coverOnly,
+		Description:             p.Description,
+		PostDescription:         p.PostDescription(),
+		PendingDescription:      p.PendingDescription,
+		AgeDays:                 age,
+		PriceAmount:             p.Price.PriceAmount,
+		Currency:                p.Price.CurrencyName,
+		SuggestedAmount:         sug.Suggested,
+		SuggestedPercent:        sug.Percent,
+		SuggestedReason:         sug.Reason,
+		PendingPrice:            p.PendingPrice,
+		PendingRefreshSlug:      p.PendingRefreshSlug,
+		RefreshCount:            p.RefreshCount,
+		ListingURL:              p.ListingURL(),
+		CreateURL:               CreateListingURL,
+		OldListingURL:           oldListingURL(p),
+		RelistPhase:             NormalizeRelistPhase(p.RelistPhase),
+		RelistOldDepopID:        p.RelistOldDepopID,
+		RelistOldSlug:           p.RelistOldSlug,
+		RelistPlannedAt:         formatOptionalTime(p.RelistPlannedAt),
+		RelistCreatedAt:         formatOptionalTime(p.RelistCreatedAt),
+		RelistDeleteConfirmedAt: formatOptionalTime(p.RelistDeleteConfirmedAt),
 	}
+}
+
+func oldListingURL(p Product) string {
+	slug := strings.TrimSpace(p.RelistOldSlug)
+	if slug == "" {
+		slug = p.Slug
+	}
+	if slug == "" {
+		return ""
+	}
+	return fmt.Sprintf("https://www.depop.com/products/%s/", slug)
 }

@@ -157,6 +157,11 @@ func main() {
 	mux.HandleFunc("GET /api/refresh", handleRefreshQueue(cs))
 	mux.HandleFunc("GET /api/refresh/item", handleRefreshItem(cs))
 	mux.HandleFunc("POST /api/refresh/plan", handleRefreshPlan(cs))
+	mux.HandleFunc("POST /api/refresh/relist", handleRelistAdvance(cs))
+	mux.HandleFunc("GET /api/refresh/create-payload", handleCreatePayload(cs))
+	mux.HandleFunc("GET /api/refresh/assist", handleAssistGet(cs))
+	mux.HandleFunc("DELETE /api/refresh/assist", handleAssistClear(cs))
+	mux.HandleFunc("POST /api/refresh/assist", handleAssistClear(cs)) // ?clear=1 body optional
 	mux.HandleFunc("GET /books-review", handleBooksReview(cs, filepath.Join(*root, "data", "books-seed.csv")))
 	mux.HandleFunc("POST /api/books-review/accept-suspects", handleAcceptBooksSuspects(cs))
 
@@ -309,8 +314,159 @@ func handleRefreshPlan(cs *store.CatalogStore) http.HandlerFunc {
 			"item_id":              p.ItemID,
 			"pending_price":        p.PendingPrice,
 			"pending_refresh_slug": p.PendingRefreshSlug,
-			"note":                 "Saved locally. After the new listing is live, Sync retargets this item. Then delete the old listing on Depop.",
+			"relist_phase":         p.RelistPhase,
+			"note":                 "Saved locally. After the new listing is live, Sync retargets this item. Then confirm delete of the old listing on Depop.",
 		})
+	}
+}
+
+func handleRelistAdvance(cs *store.CatalogStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ItemID      string `json:"item_id"`
+			Phase       string `json:"phase"`
+			Action      string `json:"action"` // plan | created | delete — aliases
+			PriceAmount string `json:"price_amount"`
+			ListingURL  string `json:"listing_url"`
+			OpenAssist  bool   `json:"open_assist"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+			http.Error(w, "invalid json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		phase := strings.TrimSpace(req.Phase)
+		if phase == "" {
+			switch strings.ToLower(strings.TrimSpace(req.Action)) {
+			case "plan", "planned", "confirm-create", "confirm_create":
+				phase = store.RelistPhasePlanned
+			case "created", "create", "confirm-created", "confirm_created":
+				phase = store.RelistPhaseCreated
+			case "delete", "delete_confirmed", "confirm-delete", "confirm_delete":
+				phase = store.RelistPhaseDeleteConfirmed
+			default:
+				http.Error(w, "phase or action required (plan|created|delete)", http.StatusBadRequest)
+				return
+			}
+		}
+		p, err := cs.SetRelistPhase(req.ItemID, phase, req.PriceAmount, req.ListingURL, time.Now().UTC())
+		if err != nil {
+			if errors.Is(err, store.ErrNotSynced) {
+				http.Error(w, err.Error(), http.StatusNotFound)
+				return
+			}
+			status := http.StatusBadRequest
+			if strings.Contains(err.Error(), "not found") {
+				status = http.StatusNotFound
+			}
+			http.Error(w, err.Error(), status)
+			return
+		}
+
+		payload := store.BuildCreatePayload(*p, p.PendingPrice)
+		assistWritten := false
+		if req.OpenAssist || phase == store.RelistPhasePlanned {
+			if err := cs.WriteAssistSession(payload, time.Now().UTC()); err != nil {
+				http.Error(w, "assist session: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+			assistWritten = true
+		}
+		if phase == store.RelistPhaseCreated || phase == store.RelistPhaseDeleteConfirmed {
+			_ = cs.ClearAssistSession()
+		}
+
+		note := "Local phase updated. Confirm before every Depop create/delete — nothing posts by itself."
+		switch phase {
+		case store.RelistPhasePlanned:
+			note = "Relist planned. Open Depop create with assist; you still click Post."
+		case store.RelistPhaseCreated:
+			note = "New listing recorded. Confirm delete of the old listing, then Sync."
+		case store.RelistPhaseDeleteConfirmed:
+			note = "Delete confirmed locally. Remove the old listing on Depop if still live, then Sync."
+		}
+
+		writeJSON(w, map[string]any{
+			"ok":                   true,
+			"item_id":              p.ItemID,
+			"relist_phase":         p.RelistPhase,
+			"pending_price":        p.PendingPrice,
+			"pending_refresh_slug": p.PendingRefreshSlug,
+			"relist_old_depop_id":  p.RelistOldDepopID,
+			"relist_old_slug":      p.RelistOldSlug,
+			"create_payload":       payload,
+			"assist_session":       assistWritten,
+			"create_url":           store.CreateListingURL,
+			"old_listing_url":      payload.OldListingURL,
+			"note":                 note,
+		})
+	}
+}
+
+func handleCreatePayload(cs *store.CatalogStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		itemID := strings.TrimSpace(r.URL.Query().Get("item_id"))
+		if itemID == "" {
+			http.Error(w, "item_id required", http.StatusBadRequest)
+			return
+		}
+		p, err := cs.FindByItemID(itemID)
+		if err != nil {
+			if errors.Is(err, store.ErrNotSynced) {
+				http.Error(w, err.Error(), http.StatusNotFound)
+				return
+			}
+			status := http.StatusNotFound
+			if strings.Contains(err.Error(), "required") {
+				status = http.StatusBadRequest
+			}
+			http.Error(w, err.Error(), status)
+			return
+		}
+		price := strings.TrimSpace(r.URL.Query().Get("price"))
+		payload := store.BuildCreatePayload(*p, price)
+		writeJSON(w, map[string]any{
+			"ok":      true,
+			"payload": payload,
+		})
+	}
+}
+
+func handleAssistGet(cs *store.CatalogStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		session, err := cs.LoadAssistSession()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if session == nil {
+			writeJSON(w, map[string]any{"ok": true, "pending": false})
+			return
+		}
+		writeJSON(w, map[string]any{
+			"ok":      true,
+			"pending": true,
+			"session": session,
+		})
+	}
+}
+
+func handleAssistClear(cs *store.CatalogStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var req struct {
+				Clear bool `json:"clear"`
+			}
+			_ = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req)
+			if !req.Clear && r.URL.Query().Get("clear") != "1" {
+				http.Error(w, "POST requires {\"clear\":true} or ?clear=1", http.StatusBadRequest)
+				return
+			}
+		}
+		if err := cs.ClearAssistSession(); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "pending": false})
 	}
 }
 

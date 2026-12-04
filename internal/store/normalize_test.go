@@ -111,7 +111,7 @@ func TestMergeSoldAndReconcileGone(t *testing.T) {
 	t0 := time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC)
 
 	_, err := cs.Merge([]Product{
-		{ID: 1,Slug: "keep", Description: "a", CreatedAt: t0, Status: StatusActive, Price: Price{PriceAmount: "1", CurrencyName: "USD"}},
+		{ID: 1, Slug: "keep", Description: "a", CreatedAt: t0, Status: StatusActive, Price: Price{PriceAmount: "1", CurrencyName: "USD"}},
 		{ID: 2, Slug: "sell", Description: "b", CreatedAt: t0, Status: StatusActive, Price: Price{PriceAmount: "2", CurrencyName: "USD"}},
 		{ID: 3, Slug: "drop", Description: "c", CreatedAt: t0, Status: StatusActive, Price: Price{PriceAmount: "3", CurrencyName: "USD"}},
 	}, synced, false)
@@ -295,5 +295,3 @@ func TestMergePreservesPendingDescription(t *testing.T) {
 func writeFile(path, body string) error {
 	return os.WriteFile(path, []byte(body), 0o644)
 }
-
-

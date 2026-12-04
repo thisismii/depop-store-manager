@@ -970,12 +970,27 @@ async function saveRecordPost() {
   };
 }
 
-chrome.tabs.onUpdated.addListener((tabId, info) => {
+async function injectCreateAssist(tabId) {
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ["create-assist.js"],
+    });
+  } catch {
+    /* tab may not allow scripting yet */
+  }
+}
+
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.status !== "loading" && info.status !== "complete") return;
   chrome.storage.local.get("recordPost").then((stored) => {
     if (!stored.recordPost || stored.recordPost.tabId !== tabId) return;
     injectWriteHook(tabId).catch(() => {});
   });
+  const url = (tab && tab.url) || info.url || "";
+  if (/depop\.com\/products\/create/i.test(url) && info.status === "complete") {
+    injectCreateAssist(tabId);
+  }
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
