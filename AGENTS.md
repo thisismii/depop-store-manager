@@ -31,11 +31,12 @@ Shop identity comes from env (`DEPOP_SHOP_ID`, `DEPOP_SHOP_USERNAME`) — never 
 
 ```
 extension/     Chrome MV3 — Sync Active+Sold; Record Post captures one real create (no auto-write)
-cmd/server/    Go HTTP on 127.0.0.1:8787 — /api/sync, /api/catalog, /api/rewrite, /api/refresh, static web/
-web/           Dashboard — Active / Sold / Stale; Rewrite modal; Relist stale queue + pack (`/refresh.html`)
+cmd/server/    Go HTTP on 127.0.0.1:8787 — /api/sync, /api/catalog, /api/rewrite, /api/refresh, /api/ship, static web/
+web/           Dashboard — Active / Sold / Stale; Rewrite modal; Relist (`/refresh.html`); Ship (`/ship.html`)
 internal/store Catalog JSON in data/catalog.json (gitignored; survives restart)
+internal/ship  Fixture label queue + local packed/skipped overlay (`data/ship-queue.json`)
 internal/rewrite Description rewrite (OpenAI-compatible or heuristic)
-fixtures/      Synthetic offline data only
+fixtures/      Synthetic offline data only (incl. ship-labels.json)
 ```
 
 Start server: `./start` (or `go run ./cmd/server`). See `.env.example`.
@@ -64,8 +65,9 @@ Public presentation endpoints were flaky / blocked for Sync.
 - Merge-safe store + Active/Sold status + `item_id` / `first_listed_at`
 - Rewrite description for sales (draft → Copy / Approve local `pending_description`)
 - Relist helper — stale price-review queue + per-item pack (exact desc/photos, keep/cut price, open Depop create, paste new URL, then delete old). No silent Depop write.
+- Ship queue v0 — fixture label inbox + mark packed/skipped (local only; no mailbox OAuth / send).
 - **North-star:** exact stale relist + confirmed delete old + keep `item_id` (see [`docs/HANDOFF.md`](docs/HANDOFF.md)).
-- **Next slices:** Photos-on-Refresh → exact pack fidelity → assisted create/delete (still human-gated). Then listed-for / payout.
+- **Next slices:** Photos-on-Refresh → exact pack fidelity → assisted create/delete (still human-gated). Ship PR2+ (PDF drop / mail ingest) after open Qs. Then listed-for / payout.
 
 ## Scale / stale
 

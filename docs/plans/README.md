@@ -36,6 +36,7 @@ Cloud Agents (and humans) keep **one plan file per active feature** here so work
 
 | Plan | Status | Backlog |
 |------|--------|---------|
+| [2026-12-03-ship-queue-fixtures](2026-12-03-ship-queue-fixtures.md) | needs_human | Automations §3.1 PR1 — Ship queue fixtures + UI |
 | [2026-12-03-relist-ux](2026-12-03-relist-ux.md) | needs_human | Relist label + simpler create-jump UX |
 | [2026-12-03-bulk-exact-refresh](2026-12-03-bulk-exact-refresh.md) | needs_human | Exact-relist Phase 2 — bulk select + exact pack |
 | [2026-11-25-extension-stale-popup](2026-11-25-extension-stale-popup.md) | needs_human | Exact-relist Phase 1 — stale from plugin |

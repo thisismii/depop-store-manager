@@ -1,0 +1,64 @@
+{
+  "labels": [
+    {
+      "label_id": "lbl-fixture-001",
+      "order_ref": "ORD-FIX-1001",
+      "buyer_handle": "fixture_buyer_a",
+      "title": "Sample linen blazer (navy)",
+      "carrier": "USPS",
+      "service": "Priority Mail",
+      "received_at": "2026-12-01T14:22:00Z",
+      "ship_by": "2026-12-04",
+      "label_preview": "Synthetic Priority Mail label stub — fixture only (no PDF bytes).",
+      "source": "fixture_inbox"
+    },
+    {
+      "label_id": "lbl-fixture-002",
+      "order_ref": "ORD-FIX-1002",
+      "buyer_handle": "fixture_buyer_b",
+      "title": "Sample floral midi skirt",
+      "carrier": "USPS",
+      "service": "Ground Advantage",
+      "received_at": "2026-12-02T09:10:00Z",
+      "ship_by": "2026-12-05",
+      "label_preview": "Synthetic Ground Advantage label stub — fixture only.",
+      "source": "fixture_inbox"
+    },
+    {
+      "label_id": "lbl-fixture-003",
+      "order_ref": "ORD-FIX-1003",
+      "buyer_handle": "fixture_buyer_c",
+      "title": "Sample leather crossbody (tan)",
+      "carrier": "UPS",
+      "service": "Ground",
+      "received_at": "2026-12-02T18:45:00Z",
+      "ship_by": "2026-12-06",
+      "label_preview": "Synthetic UPS Ground label stub — fixture only.",
+      "source": "fixture_inbox"
+    },
+    {
+      "label_id": "lbl-fixture-004",
+      "order_ref": "ORD-FIX-1004",
+      "buyer_handle": "fixture_buyer_d",
+      "title": "Sample striped tee",
+      "carrier": "USPS",
+      "service": "Priority Mail",
+      "received_at": "2026-12-03T11:00:00Z",
+      "ship_by": "2026-12-07",
+      "label_preview": "Synthetic Priority Mail label stub — fixture only.",
+      "source": "fixture_inbox"
+    },
+    {
+      "label_id": "lbl-fixture-005",
+      "order_ref": "ORD-FIX-1005",
+      "buyer_handle": "fixture_buyer_e",
+      "title": "Sample denim jacket",
+      "carrier": "USPS",
+      "service": "Priority Mail Express",
+      "received_at": "2026-11-28T16:30:00Z",
+      "ship_by": "2026-12-02",
+      "label_preview": "Synthetic Express label stub — older fixture for overdue ship-by demos.",
+      "source": "fixture_inbox"
+    }
+  ]
+}

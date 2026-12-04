@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"depop-store-manager/internal/rewrite"
+	"depop-store-manager/internal/ship"
 	"depop-store-manager/internal/store"
 )
 
@@ -61,8 +62,11 @@ func main() {
 	shopUsername = strings.TrimSpace(os.Getenv("DEPOP_SHOP_USERNAME"))
 
 	catalogPath := filepath.Join(*root, "data", "catalog.json")
+	shipFixturePath := filepath.Join(*root, "fixtures", "ship-labels.json")
+	shipStatePath := filepath.Join(*root, "data", "ship-queue.json")
 	webDir := filepath.Join(*root, "web")
 	cs := store.NewCatalogStore(catalogPath)
+	shipQueue := ship.NewQueueStore(shipFixturePath, shipStatePath)
 	rewriter := rewrite.NewProvider()
 
 	mux := http.NewServeMux()
@@ -157,6 +161,8 @@ func main() {
 	mux.HandleFunc("GET /api/refresh", handleRefreshQueue(cs))
 	mux.HandleFunc("GET /api/refresh/item", handleRefreshItem(cs))
 	mux.HandleFunc("POST /api/refresh/plan", handleRefreshPlan(cs))
+	mux.HandleFunc("GET /api/ship", handleShipQueue(shipQueue))
+	mux.HandleFunc("POST /api/ship/status", handleShipStatus(shipQueue))
 	mux.HandleFunc("GET /books-review", handleBooksReview(cs, filepath.Join(*root, "data", "books-seed.csv")))
 	mux.HandleFunc("POST /api/books-review/accept-suspects", handleAcceptBooksSuspects(cs))
 
@@ -310,6 +316,83 @@ func handleRefreshPlan(cs *store.CatalogStore) http.HandlerFunc {
 			"pending_price":        p.PendingPrice,
 			"pending_refresh_slug": p.PendingRefreshSlug,
 			"note":                 "Saved locally. After the new listing is live, Sync retargets this item. Then delete the old listing on Depop.",
+		})
+	}
+}
+
+func handleShipQueue(qs *ship.QueueStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		filter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("filter")))
+		if filter == "" {
+			filter = "pending"
+		}
+		items, err := qs.List(filter)
+		if err != nil {
+			status := http.StatusInternalServerError
+			if strings.Contains(err.Error(), "invalid filter") {
+				status = http.StatusBadRequest
+			}
+			http.Error(w, err.Error(), status)
+			return
+		}
+		all, err := qs.List("all")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		pending, packed, skipped := 0, 0, 0
+		for _, item := range all {
+			switch item.Status {
+			case ship.StatusPending:
+				pending++
+			case ship.StatusPacked:
+				packed++
+			case ship.StatusSkipped:
+				skipped++
+			}
+		}
+		writeJSON(w, map[string]any{
+			"ok":      true,
+			"source":  "fixtures/ship-labels.json",
+			"note":    "Synthetic fixture inbox only. No mailbox OAuth. Mark packed/skipped is local; nothing sends.",
+			"filter":  filter,
+			"count":   len(items),
+			"pending": pending,
+			"packed":  packed,
+			"skipped": skipped,
+			"total":   len(all),
+			"labels":  items,
+		})
+	}
+}
+
+func handleShipStatus(qs *ship.QueueStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			LabelID string `json:"label_id"`
+			Status  string `json:"status"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+			http.Error(w, "invalid json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		label, err := qs.SetStatus(req.LabelID, req.Status)
+		if err != nil {
+			if errors.Is(err, ship.ErrNotFound) {
+				http.Error(w, err.Error(), http.StatusNotFound)
+				return
+			}
+			status := http.StatusBadRequest
+			if strings.Contains(err.Error(), "read ship") || strings.Contains(err.Error(), "write ship") || strings.Contains(err.Error(), "rename ship") {
+				status = http.StatusInternalServerError
+			}
+			http.Error(w, err.Error(), status)
+			return
+		}
+		writeJSON(w, map[string]any{
+			"ok":    true,
+			"label": label,
+			"note":  "Saved locally under data/ship-queue.json. Does not email or update Depop.",
 		})
 	}
 }
