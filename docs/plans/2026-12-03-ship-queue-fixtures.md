@@ -3,7 +3,7 @@
 - **Status:** needs_human
 - **Backlog ref:** Automations plan §3.1 PR1 — shipping-label consolidation (Cloud-safe first slice); complementary to Relist
 - **Owner:** cloud-agent
-- **Branch / PR:** cursor/ship-queue-fixtures-2993 — (fill when opened)
+- **Branch / PR:** cursor/ship-queue-fixtures-2993 — https://github.com/thisismii/depop-store-manager/pull/6
 - **Started:** 2026-12-03
 - **Last updated:** 2026-12-03
 
