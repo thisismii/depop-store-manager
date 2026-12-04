@@ -36,7 +36,8 @@ Any Depop store owner who wants a private dashboard + Chrome extension to:
 1. Sync from the logged-in **Selling Hub** (not the flaky public shop API)
 2. See Active / Sold / Stale queues
 3. Draft sales-oriented descriptions (optional OpenAI-compatible key; heuristic fallback)
-4. Run a Refresh pack: copy description / photos / price, open Depop create, paste the new URL, then delete the old listing yourself
+4. Run a Relist pack: copy description / photos / price, open Depop create, paste the new URL, then delete the old listing yourself
+5. Work a **Ship** queue against fixture labels (mark packed / skipped locally; no mailbox OAuth yet)
 
 ## Quick start
 

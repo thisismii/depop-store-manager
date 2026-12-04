@@ -1,0 +1,87 @@
+.ship-page .eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+}
+
+.ship-page .eyebrow a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.ship-page .eyebrow a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.ship-queue .row {
+  align-items: flex-start;
+}
+
+.ship-queue .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.ship-queue .row-actions button {
+  appearance: none;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.ship-queue .row-actions button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.ship-queue .row-actions button:hover {
+  border-color: #b8c0ca;
+}
+
+.ship-queue .row-actions button.primary:hover {
+  filter: brightness(1.05);
+}
+
+.ship-queue .row-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ship-queue .badge[data-status="pending"] {
+  background: #e8eef0;
+  color: var(--ink);
+}
+
+.ship-queue .badge[data-status="packed"] {
+  background: #dceae4;
+  color: var(--ok);
+}
+
+.ship-queue .badge[data-status="skipped"] {
+  background: #f0e6e6;
+  color: var(--danger);
+}
+
+.ship-queue .label-preview {
+  margin: 0.45rem 0 0;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: #eef1f4;
+  border-left: 3px solid var(--line);
+}
+
+.ship-queue .ship-meta-line {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}

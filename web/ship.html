@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ship — Depop Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/ship.css" />
+</head>
+<body>
+  <main class="ship-page">
+    <header class="page-header">
+      <p class="eyebrow"><a href="/">← Dashboard</a></p>
+      <h1 class="brand">Ship</h1>
+      <p class="subtitle">Fixture label queue — mark packed or skipped. Nothing emails or talks to Depop.</p>
+      <p id="meta" class="meta">Loading…</p>
+      <div class="tabs" role="tablist" aria-label="Ship queue filter">
+        <button type="button" class="tab" role="tab" data-filter="pending" aria-selected="true">Pending</button>
+        <button type="button" class="tab" role="tab" data-filter="packed" aria-selected="false">Packed</button>
+        <button type="button" class="tab" role="tab" data-filter="skipped" aria-selected="false">Skipped</button>
+        <button type="button" class="tab" role="tab" data-filter="all" aria-selected="false">All</button>
+      </div>
+    </header>
+    <p id="status" class="status" hidden></p>
+    <ul id="queue" class="queue ship-queue" aria-live="polite"></ul>
+  </main>
+  <script src="/ship.js"></script>
+</body>
+</html>
