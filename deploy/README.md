@@ -1,8 +1,8 @@
-# Deploy scaffolding (GCP e2-micro)
+# Deploy scaffolding
 
-Ops-only examples for hosting the local Go dashboard/API on a small VM (e.g. Always Free–eligible `e2-micro`). **No secrets in this folder.** **No Depop credentials on the server.** Confirm-before-write stays enforced in the product; hosting does not enable silent Depop writes.
+Example unit/config files for running the Go dashboard/API on a VM behind a reverse proxy. **No secrets in this folder.** Do not put Depop credentials on the server. Hosting does not enable silent Depop writes.
 
-Full free-tier-aware runbook (cost pitfalls, Path A public IP vs Path B Cloudflare Tunnel, what only the operator can do) lives in the Project store doc `docs/gcp-hosted-setup.md` when working from the Cursor Project. Condensed steps below match the files here.
+The full free-tier-aware GCP operator runbook (cost pitfalls, firewall/DNS/TLS, what only the VM owner can do) is **not** in this repo — it lives in the Cursor Project store as `docs/gcp-hosted-setup.md`.
 
 ## Layout
 
@@ -11,28 +11,23 @@ Full free-tier-aware runbook (cost pitfalls, Path A public IP vs Path B Cloudfla
 | `systemd/depop-store-manager.service` | Run the binary as user `depop`, loopback only |
 | `Caddyfile.example` | TLS reverse proxy + basic auth in front of the app |
 | `env.example` | Env var names for `/etc/depop-store-manager.env` |
-| `cloudflared-config.example.yml` | Optional tunnel instead of a billed external IPv4 |
+| `cloudflared-config.example.yml` | Optional tunnel instead of a public VM IP |
 
-## Operator checklist
+## Install sketch
 
-1. Confirm VM is `e2-micro` in `us-west1` / `us-central1` / `us-east1`, boot disk **`pd-standard`**, ≤ ~30 GB if staying in Always Free disk allowance.
-2. Build: `go build -o depop-server ./cmd/server` (Go 1.22+), install under `/opt/depop-store-manager` with `web/` and a writable `data/` (prefer `/var/lib/depop-store-manager/data`).
-3. Copy `env.example` → `/etc/depop-store-manager.env` (mode `640`), fill shop labels / optional OpenAI key. Never commit the real file.
-4. Install the systemd unit; `systemctl enable --now depop-store-manager`.
-5. Put Caddy or `cloudflared` in front — **do not** open TCP `8787` to the internet.
-6. v0 access control: Caddy `basicauth` or Cloudflare Access. The Go app has no seller login yet.
-7. Backup `data/catalog.json` off-box. Snapshots are not Always Free.
+1. Build: `go build -o depop-server ./cmd/server` (Go 1.22+). Install under `/opt/depop-store-manager` with `web/` and a writable `data/` (e.g. `/var/lib/depop-store-manager/data`).
+2. Copy `env.example` → `/etc/depop-store-manager.env` (mode `640`); fill values on the VM only. Never commit the real file.
+3. Install the systemd unit; `systemctl enable --now depop-store-manager`.
+4. Put Caddy or `cloudflared` in front — **do not** open TCP `8787` to the internet.
+5. Until app login exists, gate the site with Caddy `basicauth` or Cloudflare Access.
 
 ## Smoke
 
 ```bash
 curl -sS http://127.0.0.1:8787/api/health
-# after proxy + auth:
-# curl -sS -u USER:PASS https://YOUR_DOMAIN/api/health
 ```
 
-## Gaps (not solved by this folder)
+## Gaps (not solved here)
 
-- Extension still defaults to `http://127.0.0.1:8787` — needs a configurable API base URL + HTTPS host permission before Sync posts to the hosted origin.
-- Multi-user / per-seller isolation needs a separate product slice.
-- Always Free is not a forever guarantee; re-check Google’s Free Tier and network pricing docs, and set budget alerts.
+- Extension still defaults to `http://127.0.0.1:8787`.
+- No multi-user / per-seller isolation in these examples.

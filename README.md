@@ -88,7 +88,7 @@ Or: `go run ./cmd/server -root .`
 
 ## Hosted deploy (optional)
 
-Ops scaffolding for a small GCP VM (e.g. Always Free–eligible `e2-micro`) lives under [`deploy/`](deploy/). systemd unit, Caddy / Cloudflare Tunnel examples, and env names — **no secrets**. The Go process should stay on `127.0.0.1:8787` behind TLS + a v0 access gate (basic auth or Cloudflare Access). Always Free is **not** a forever guarantee; external IPv4, egress, wrong disk type/region, and snapshots are common bill surprises — see `deploy/README.md`.
+Thin ops examples (systemd unit, Caddy / Cloudflare Tunnel config, env names — **no secrets**) live under [`deploy/`](deploy/). Keep the Go process on `127.0.0.1:8787` behind TLS + an access gate. The full GCP free-tier / cost runbook is kept in the Cursor Project store only (not in this repo).
 
 The Chrome extension still targets loopback until a separate slice adds a configurable API base URL. Hosting does **not** enable silent Depop writes.
 
