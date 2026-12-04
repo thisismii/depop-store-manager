@@ -3,7 +3,7 @@
 - **Status:** needs_human
 - **Backlog ref:** North-star — exact-relist Phase B/C (assisted create + confirm delete); pairs with [`2026-11-18-exact-relist-sku.md`](2026-11-18-exact-relist-sku.md)
 - **Owner:** cloud-agent
-- **Branch / PR:** cursor/assisted-relist-create-fd92 — (PR URL after open)
+- **Branch / PR:** cursor/assisted-relist-create-fd92 — https://github.com/thisismii/depop-store-manager/pull/7
 - **Started:** 2026-12-03
 - **Last updated:** 2026-12-03
 
