@@ -84,6 +84,10 @@ main {
   background: var(--surface);
 }
 
+.import-catalog-label {
+  cursor: pointer;
+}
+
 .tabs {
   display: flex;
   gap: 0.35rem;

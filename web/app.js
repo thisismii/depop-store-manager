@@ -2,6 +2,7 @@ const queueEl = document.getElementById("queue");
 const metaEl = document.getElementById("meta");
 const statusEl = document.getElementById("status");
 const exportSoldEl = document.getElementById("export-sold");
+const importCatalogEl = document.getElementById("import-catalog");
 const tabButtons = document.querySelectorAll(".tab");
 const staleBulkEl = document.getElementById("stale-bulk");
 const staleSelectAllEl = document.getElementById("stale-select-all");
@@ -453,6 +454,49 @@ rewriteDialog.addEventListener("close", () => {
   rewriteOriginalEl.textContent = "";
   rewriteMetaEl.textContent = "";
 });
+
+async function importCatalogCSV(file) {
+  if (!file) return;
+  const ok = window.confirm(
+    `Merge "${file.name}" into the local catalog by item_id?\n\nExisting item_id rows update in place. New item_ids are inserted. Rows missing from the CSV are kept. Nothing is sent to Depop.`
+  );
+  if (!ok) return;
+  showStatus(`Importing ${file.name}…`, "");
+  try {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch("/api/import/catalog.csv", {
+      method: "POST",
+      body,
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error(text || `${res.status}`);
+    }
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+    const summary = data
+      ? `Catalog CSV merged — ${data.updated ?? 0} updated, ${data.inserted ?? 0} inserted (${data.total_rows ?? "?"} rows)`
+      : "Catalog CSV merged";
+    showStatus(summary, "ok");
+    await loadCatalog();
+  } catch (err) {
+    showStatus(`Import failed: ${err.message}`, "error");
+  } finally {
+    if (importCatalogEl) importCatalogEl.value = "";
+  }
+}
+
+if (importCatalogEl) {
+  importCatalogEl.addEventListener("change", () => {
+    const file = importCatalogEl.files && importCatalogEl.files[0];
+    importCatalogCSV(file);
+  });
+}
 
 async function loadCatalog() {
   showStatus("");
