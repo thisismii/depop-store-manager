@@ -86,6 +86,12 @@ Or: `go run ./cmd/server -root .`
 - `.env` is gitignored; only `.env.example` is committed
 - Do not commit shipping addresses, captures with tokens, or screen recordings
 
+## Hosted deploy (optional)
+
+Thin ops examples (systemd unit, Caddy / Cloudflare Tunnel config, env names — **no secrets**) live under [`deploy/`](deploy/). Keep the Go process on `127.0.0.1:8787` behind TLS + an access gate. The full GCP free-tier / cost runbook is kept in the Cursor Project store only (not in this repo).
+
+The Chrome extension still targets loopback until a separate slice adds a configurable API base URL. Hosting does **not** enable silent Depop writes.
+
 ## Docs for agents / contributors
 
 - [`AGENTS.md`](AGENTS.md) — architecture and product rules

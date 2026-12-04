@@ -1,0 +1,19 @@
+# Optional Path B: Cloudflare Tunnel instead of a billed external IPv4.
+# Install cloudflared as a service; point a public hostname at the local Go port.
+# Prefer Cloudflare Access (email allowlist) for v0 auth.
+#
+# tunnel: REPLACE_TUNNEL_ID
+# credentials-file: /etc/cloudflared/REPLACE_TUNNEL_ID.json
+#
+# ingress:
+#   - hostname: your-host.example.com
+#     service: http://127.0.0.1:8787
+#   - service: http_status:404
+
+tunnel: REPLACE_TUNNEL_ID
+credentials-file: /etc/cloudflared/REPLACE_TUNNEL_ID.json
+
+ingress:
+  - hostname: your-host.example.com
+    service: http://127.0.0.1:8787
+  - service: http_status:404
