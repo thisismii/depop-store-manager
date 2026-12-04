@@ -3,7 +3,7 @@
 - **Status:** needs_human
 - **Backlog ref:** Later / portable catalog preference — CSV by `item_id` before Sheets / hosted
 - **Owner:** cloud-agent
-- **Branch / PR:** `cursor/csv-catalog-export-31a7`
+- **Branch / PR:** [`cursor/csv-catalog-export-31a7`](https://github.com/thisismii/depop-store-manager/pull/9) · [#9](https://github.com/thisismii/depop-store-manager/pull/9)
 - **Started:** 2026-12-03
 - **Last updated:** 2026-12-03
 
